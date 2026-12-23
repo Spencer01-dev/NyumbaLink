@@ -15,7 +15,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <nav style={{display:"flex",gap:18,alignItems:"center",fontSize:14}}>
           <Link href="/properties">Find a house</Link>
           <Link href="/landlord">Landlords</Link>
-          <Link href="/admin">Admin</Link>
           <Link className="btn" href="/landlord/register">List property</Link>
         </nav>
       </div>
