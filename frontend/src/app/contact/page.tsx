@@ -1,0 +1,1 @@
+export default function Contact(){return <main className="container" style={{padding:"55px 0"}}><h1>Contact NyumbaLink</h1><p className="muted">Add your verified business email and customer-support phone number before launch.</p></main>}

@@ -1,0 +1,1 @@
+export default function About(){return <main className="container" style={{padding:"55px 0",maxWidth:760}}><h1>About NyumbaLink</h1><p className="muted">NyumbaLink helps tenants discover residential properties and helps landlords reach prospective tenants, starting in Kiirua, Meru County.</p></main>}
