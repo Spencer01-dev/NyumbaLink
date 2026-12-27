@@ -1,6 +1,9 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from datetime import timedelta, timezone
+from typing import Literal, Optional
+from app.api.payments import start_stk_payment, require_enabled
 from app.api.tenants import NAIROBI, current_period, period_status
 from app.core import payhero as ph
 from app.core.auth import current_user, require_role
@@ -28,7 +31,9 @@ def me(user=Depends(current_user)):
             "tenant_id", t["id"]).order("paid_at", desc=True).execute().data or []
         paid = round(sum(float(h["amount"]) for h in history if h["period"] == period), 2)
         house = db.table("properties").select("title").eq("id", t["property_id"]).limit(1).execute().data if t.get("property_id") else []
+        claims = db.table("rent_claims").select("*").eq("tenant_id", t["id"]).order("created_at", desc=True).limit(10).execute().data or []
         homes.append({
+            "claims": claims,
             "id": t["id"], "name": t["name"], "phone": t["phone"], "house": house[0]["title"] if house else None,
             "monthly_rent": float(t["monthly_rent"]), "rent_due_day": t["rent_due_day"],
             "move_in_date": t.get("move_in_date"), "paid_this_period": paid,
@@ -58,3 +63,46 @@ def update_profile(payload: ProfileUpdate, user=Depends(current_user)):
     # The landlord's dashboard reads these rows, so the change shows there too.
     db.table("tenants").update({"name": name, "phone": phone}).eq("user_id", user.id).execute()
     return {"saved": True}
+
+class Claim(BaseModel):
+    amount: float = Field(gt=0)
+    method: Literal["cash", "mpesa", "bank", "other"]
+    reference: Optional[str] = Field(default=None, max_length=100)
+
+def my_home(db, tenant_id: str, user) -> dict:
+    rows = db.table("tenants").select("*").eq("id", tenant_id).eq("user_id", user.id).limit(1).execute().data
+    if not rows or rows[0]["status"] != "active": raise HTTPException(404, "Home not found")
+    return rows[0]
+
+@router.post("/homes/{tenant_id}/claims")
+def mark_paid(tenant_id: str, payload: Claim, user=Depends(current_user)):
+    """Rent paid outside the app. It counts only after the landlord confirms it."""
+    require_role(user, {"tenant"})
+    db = get_supabase()
+    t = my_home(db, tenant_id, user)
+    if db.table("rent_claims").select("id").eq("tenant_id", tenant_id).eq("status", "pending").execute().data:
+        raise HTTPException(409, "Your last payment is still waiting for your landlord to confirm it")
+    return db.table("rent_claims").insert({**payload.model_dump(), "tenant_id": tenant_id,
+        "landlord_id": t["landlord_id"], "period": current_period()}).execute().data[0]
+
+@router.post("/homes/{tenant_id}/pay")
+def pay_rent(tenant_id: str, user=Depends(current_user)):
+    require_role(user, {"tenant"})
+    require_enabled()
+    db = get_supabase()
+    t = my_home(db, tenant_id, user)
+    period = current_period()
+    paid = sum(float(r["amount"]) for r in db.table("tenant_payments").select("amount").eq(
+        "tenant_id", tenant_id).eq("period", period).execute().data or [])
+    remaining = round(float(t["monthly_rent"]) - paid, 2)
+    if remaining <= 0: raise HTTPException(409, "This month's rent is already paid")
+    recent = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    if db.table("payments").select("id").eq("tenant_id", tenant_id).eq("status", "pending").gte("created_at", recent).execute().data:
+        raise HTTPException(409, "A prompt was just sent. Wait two minutes before trying again.")
+    landlord = db.table("landlord_profiles").select("payhero_channel_id").eq("id", t["landlord_id"]).limit(1).execute().data
+    if not landlord or not landlord[0].get("payhero_channel_id"):
+        raise HTTPException(409, "Your landlord cannot receive payments through the app yet")
+    payment = start_stk_payment(db, purpose="rent_monthly", amount=remaining, phone_raw=t["phone"],
+        channel_id=landlord[0]["payhero_channel_id"], reference_prefix="NLR", customer_name=t["name"])
+    db.table("payments").update({"tenant_id": tenant_id, "period": period}).eq("provider_reference", payment["reference"]).execute()
+    return payment

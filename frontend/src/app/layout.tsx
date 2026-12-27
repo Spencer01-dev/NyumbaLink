@@ -13,7 +13,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <SiteChrome><header style={{background:"white",borderBottom:"1px solid #e5eae7"}}>
       <div className="container" style={{minHeight:72,padding:"10px 0",flexWrap:"wrap",display:"flex",alignItems:"center",justifyContent:"space-between",gap:20}}>
         <Link href="/" style={{fontSize:24,fontWeight:900,color:"#087f5b"}}>NyumbaLink</Link>
-        <nav style={{display:"flex",flexWrap:"wrap",gap:18,alignItems:"center",fontSize:14}}>
+        <nav className="site-nav" style={{display:"flex",flexWrap:"wrap",gap:18,alignItems:"center",fontSize:14}}>
           <Link href="/properties">Find a house</Link>
           <Link href="/landlord">Landlords</Link>
           <Link href="/admin">Admin</Link>

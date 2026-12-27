@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api import health, properties, inquiries, landlord, clients, tenants, tenant_portal, admin, advertising, payments
+from app.api import health, properties, inquiries, landlord, clients, tenants, tenant_portal, tickets, admin, advertising, payments
 
 LOCAL_ORIGINS = r"http://(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?"
 
@@ -28,6 +28,7 @@ app.include_router(landlord.router, prefix=settings.api_v1_prefix)
 app.include_router(clients.router, prefix=settings.api_v1_prefix)
 app.include_router(tenants.router, prefix=settings.api_v1_prefix)
 app.include_router(tenant_portal.router, prefix=settings.api_v1_prefix)
+app.include_router(tickets.router, prefix=settings.api_v1_prefix)
 app.include_router(admin.router, prefix=settings.api_v1_prefix)
 app.include_router(advertising.router, prefix=settings.api_v1_prefix)
 app.include_router(payments.router, prefix=settings.api_v1_prefix)

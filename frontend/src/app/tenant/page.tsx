@@ -63,9 +63,22 @@ export default function TenantPage() {
 
     {signedIn && <button className="btn secondary" onClick={signOut}>Sign out</button>}
 
+    {data && <p className="card" style={{ padding: 16, marginTop: 16 }}>Once you make payments, either manually or through the website, contact the admin on the <a href="/tenant/tickets"><u>Tickets page</u></a>.</p>}
+
     {data && data.homes.map((h: any) => <section className="card" style={box} key={h.id}>
       <h2 style={{ margin: 0 }}>{h.house || "Your house"}</h2>
       <p>Rent {ksh(h.monthly_rent)}, due on day {h.rent_due_day}. Paid this month: {ksh(h.paid_this_period)}. Status: <b>{STATUS[h.period_status]}</b></p>
+      {h.period_status !== "paid" && h.period_status !== "left" && <>
+        <button className="btn" onClick={e => send(e, `/tenant/homes/${h.id}/pay`, "POST", undefined, "Approve the M-Pesa prompt, then refresh this page.")}>Pay rent by M-Pesa</button>
+        <form style={{ display: "grid", gap: 8 }} onSubmit={e => { const d = new FormData(e.currentTarget); send(e, `/tenant/homes/${h.id}/claims`, "POST", { amount: Number(d.get("amount")), method: d.get("method"), reference: d.get("reference") || null }, "Sent to your landlord to confirm."); }}>
+          <b>Paid another way?</b>
+          <input name="amount" type="number" min={1} required aria-label="Amount paid" placeholder="Amount (KSh)" />
+          <select name="method" aria-label="Payment method"><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option><option value="other">Other</option></select>
+          <input name="reference" maxLength={100} aria-label="Reference" placeholder="Reference (optional)" />
+          <button className="btn secondary">Mark as paid</button>
+        </form>
+      </>}
+      {h.claims.map((c: any) => <div className="small" key={c.id}>{c.period} · {ksh(c.amount)} · {c.status === "pending" ? "Waiting for landlord to confirm" : c.status === "confirmed" ? "Confirmed by landlord" : "Not confirmed. Contact your landlord."}</div>)}
       <h3 style={{ margin: 0 }}>Payment history</h3>
       {h.history.map((p: any) => <div key={p.id}>{day(p.paid_at)} · {p.period} · {ksh(p.amount)}</div>)}
       {!h.history.length && <p className="muted">No payments yet.</p>}
