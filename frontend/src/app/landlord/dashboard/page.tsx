@@ -68,6 +68,8 @@ export default function LandlordDashboard() {
   const commissions: any[] = data?.commissions || [];
   const clients: Client[] = data?.clients || [];
   const due = commissions.filter(c => c.status !== "paid").reduce((s, c) => s + Number(c.commission_amount), 0);
+  const fees = (data?.billing?.due_now || 0) + (data?.billing?.upcoming || 0);
+  const total = fees + due;  // unpaid monthly fees plus any older unpaid commissions
   const show = (id: string) => tab === "overview" || tab === id;
 
   return <DashboardShell role="Landlord" items={NAV} active={tab} onSelect={setTab}>
@@ -86,7 +88,7 @@ export default function LandlordDashboard() {
         <Stat label="Published" value={properties.filter(p => p.status === "published").length} icon={CheckCircle2} color="#65a30d" />
         <Stat label="Clients" value={clients.length} icon={Users} color="#0ea5e9" />
         <Stat label="Inquiries" value={inquiries.length} icon={MessageSquare} color="#6366f1" />
-        <Stat label="Commissions due" value={ksh(due)} icon={Wallet} color="#e8890c" />
+        <Stat label="Total commissions" value={ksh(total)} icon={Wallet} color="#e8890c" />
       </div>}
 
       {show("properties") && <section>
@@ -135,6 +137,11 @@ export default function LandlordDashboard() {
       </section>}
 
       {show("commissions") && <section>
+        <div className="card" style={{ padding: 18, marginTop: 16 }}>
+          <span className="muted">Total commissions to pay</span>
+          <div style={{ fontSize: 32, fontWeight: 800 }}>{ksh(total)}</div>
+          <span className="muted small">Monthly tenant fees {ksh(fees)} · Earlier commissions {ksh(due)}</span>
+        </div>
         <h2 className="section-title">Monthly fees per tenant</h2>
         <p className="muted small">Due now: <b>{ksh(data.billing.due_now)}</b> · Due at month end: <b>{ksh(data.billing.upcoming)}</b></p>
         {data.billing.due_now > 0 && <button className="btn" style={{ marginBottom: 10 }} onClick={async () => {
