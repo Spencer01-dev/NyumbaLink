@@ -15,6 +15,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Link href="/" style={{fontSize:24,fontWeight:900,color:"#087f5b"}}>NyumbaLink</Link>
         <nav className="site-nav" style={{display:"flex",flexWrap:"wrap",gap:18,alignItems:"center",fontSize:14}}>
           <Link href="/properties">Find a house</Link>
+          <Link className="btn secondary" href="/signin">Sign in</Link>
           <Link href="/landlord">Landlords</Link>
           <Link className="btn" href="/landlord/register">List property</Link>
         </nav>
