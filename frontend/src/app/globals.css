@@ -66,8 +66,6 @@ td small { display:block; }
 .explore { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:24px; align-items:start; }
 .map { position:sticky; top:16px; height:calc(100vh - 32px); min-height:420px; border-radius:16px; z-index:0; }
 .filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin:12px 0 18px; }
-.pin { width:40px; height:40px; border-radius:50%; background:#087f5b; color:white; border:3px solid white; box-shadow:0 2px 8px rgba(0,0,0,.3); display:grid; place-items:center; font-weight:700; }
-.pin.on { background:#e8890c; }
 
 @media (max-width:860px) {
   .dash, .split, .explore { grid-template-columns:minmax(0,1fr); }
@@ -78,3 +76,17 @@ td small { display:block; }
   .map { position:static; height:300px; min-height:0; }
   .chart { gap:4px; }
 }
+
+.pin { position:relative; transform:translate(-50%,-50%); white-space:nowrap; background:#087f5b; color:white; padding:5px 9px; border-radius:99px; border:2px solid white; box-shadow:0 2px 8px rgba(0,0,0,.3); font-weight:700; font-size:12px; }
+.pin.on { background:#e8890c; }
+.pin.approx { opacity:.85; border-style:dashed; }
+.poi { transform:translate(-50%,-50%); width:28px; height:28px; border-radius:50%; background:white; display:grid; place-items:center; font-size:15px; box-shadow:0 1px 5px rgba(0,0,0,.3); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.chip { border:1px solid #d7e0da; background:white; border-radius:99px; padding:6px 11px; font-size:13px; cursor:pointer; color:#40514a; }
+.chip.on { background:#e8f4ef; border-color:#087f5b; color:#066649; font-weight:700; }
+.selpanel { padding:16px; margin-top:12px; display:grid; gap:10px; }
+.selactions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.card.sel { border-color:#087f5b; box-shadow:0 0 0 2px #087f5b; }
+.dist { display:flex; gap:4px; align-items:center; color:#2563eb; font-size:13px; margin-top:6px; }
+.mapcol .map { position:sticky; top:16px; height:calc(100vh - 340px); min-height:380px; }
+@media (max-width:860px) { .mapcol .map { position:static; height:300px; min-height:0; } }

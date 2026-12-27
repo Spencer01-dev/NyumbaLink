@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
+const EMPTY = { title: "", description: "", monthly_rent: "", deposit_amount: "", bedrooms: "0", bathrooms: "1", location_id: "", category_id: "", latitude: "", longitude: "" };
+
 export default function NewProperty() {
- const [form,setForm]=useState({title:"",description:"",monthly_rent:"",deposit_amount:"",bedrooms:"0",bathrooms:"1",location_id:"",category_id:""});
+ const [form,setForm]=useState(EMPTY);
  const [status,setStatus]=useState(""); const [busy,setBusy]=useState(false);
  const [locations,setLocations]=useState<{id:string;town:string;estate:string|null;county:string}[]>([]);
  const [categories,setCategories]=useState<{id:string;name:string}[]>([]);
@@ -25,15 +27,29 @@ export default function NewProperty() {
   setPhotos(files);setStatus("");
  }
  function change(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>){setForm({...form,[e.target.name]:e.target.value});}
- async function submit(e:React.FormEvent){
+
+ function useMyLocation(){
+  if(!navigator.geolocation){setStatus("This browser cannot share its location. Type the coordinates instead.");return;}
+  navigator.geolocation.getCurrentPosition(
+   pos=>{setForm(f=>({...f,latitude:pos.coords.latitude.toFixed(6),longitude:pos.coords.longitude.toFixed(6)}));setStatus("");},
+   ()=>setStatus("Location was not shared. Allow location access, or type the coordinates."),
+   {enableHighAccuracy:true,timeout:15000});
+ }
+
+ async function submit(e:React.FormEvent) {
   e.preventDefault();
   if(!supabase){setStatus("Configure Supabase first.");return;}
+  if(!!form.latitude!==!!form.longitude){setStatus("Enter both latitude and longitude, or leave both empty.");return;}
   const {data}=await supabase.auth.getSession(); const token=data.session?.access_token;
   if(!token){setStatus("Please sign in first.");return;}
   const formElement=e.target as HTMLFormElement;
   setBusy(true);setStatus("Saving…");
   try{
-   const r=await fetch(`${process.env.NEXT_PUBLIC_API_URL}/properties`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({...form,monthly_rent:Number(form.monthly_rent),deposit_amount:form.deposit_amount?Number(form.deposit_amount):null,bedrooms:Number(form.bedrooms),bathrooms:Number(form.bathrooms)})});
+   const r=await fetch(`${process.env.NEXT_PUBLIC_API_URL}/properties`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({
+    title:form.title,description:form.description,location_id:form.location_id,category_id:form.category_id,
+    monthly_rent:Number(form.monthly_rent),deposit_amount:form.deposit_amount?Number(form.deposit_amount):null,
+    bedrooms:Number(form.bedrooms),bathrooms:Number(form.bathrooms),
+    latitude:form.latitude?Number(form.latitude):null,longitude:form.longitude?Number(form.longitude):null})});
    const body=await r.json(); if(!r.ok)throw new Error(typeof body.detail==="string"?body.detail:"Unable to create listing. Check the details and try again.");
    const failed:string[]=[];
    for(const [i,photo] of photos.entries()){
@@ -44,21 +60,32 @@ export default function NewProperty() {
     }catch{failed.push(`${photo.name} (connection failed)`);}
    }
    setStatus(failed.length?`Draft ${body.property_code} was saved, but these photos did not upload: ${failed.join(", ")}`:`Draft ${body.property_code} saved with ${photos.length} photo(s).`);
-   formElement.reset();setPhotos([]);
-   setForm({title:"",description:"",monthly_rent:"",deposit_amount:"",bedrooms:"0",bathrooms:"1",location_id:"",category_id:""});
+   formElement.reset();setPhotos([]);setForm(EMPTY);
   }catch(e){setStatus(e instanceof Error?e.message:"Request failed");}
   finally{setBusy(false);}
  }
+
  return <main className="container" style={{padding:"45px 0",maxWidth:720}}>
   <h1 style={{fontSize:34}}>Add a property</h1><p className="muted">Create a draft listing for administrator review.</p>
   <form className="card" style={{padding:24,display:"grid",gap:14}} onSubmit={submit}>
-   <div><label>Property title</label><input name="title" required minLength={5} value={form.title} onChange={change}/></div>
-   <div><label>Description</label><textarea name="description" required minLength={20} rows={5} value={form.description} onChange={change}/></div>
-   <div><label>Monthly rent (KES)</label><input name="monthly_rent" type="number" min="1" required value={form.monthly_rent} onChange={change}/></div>
-   <div><label>Deposit (KES)</label><input name="deposit_amount" type="number" min="0" value={form.deposit_amount} onChange={change}/></div>
-   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}><div><label>Bedrooms</label><input name="bedrooms" type="number" min="0" value={form.bedrooms} onChange={change}/></div><div><label>Bathrooms</label><input name="bathrooms" type="number" min="0" value={form.bathrooms} onChange={change}/></div></div>
+   <div><label htmlFor="title">Property title</label><input id="title" name="title" required minLength={5} value={form.title} onChange={change}/></div>
+   <div><label htmlFor="description">Description</label><textarea id="description" name="description" required minLength={20} rows={5} value={form.description} onChange={change}/></div>
+   <div><label htmlFor="monthly_rent">Monthly rent (KES)</label><input id="monthly_rent" name="monthly_rent" type="number" min="1" required value={form.monthly_rent} onChange={change}/></div>
+   <div><label htmlFor="deposit_amount">Deposit (KES)</label><input id="deposit_amount" name="deposit_amount" type="number" min="0" value={form.deposit_amount} onChange={change}/></div>
+   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+    <div><label htmlFor="bedrooms">Bedrooms</label><input id="bedrooms" name="bedrooms" type="number" min="0" value={form.bedrooms} onChange={change}/></div>
+    <div><label htmlFor="bathrooms">Bathrooms</label><input id="bathrooms" name="bathrooms" type="number" min="0" value={form.bathrooms} onChange={change}/></div>
+   </div>
    <div><label htmlFor="location_id">Location</label><select id="location_id" name="location_id" required value={form.location_id} onChange={change}><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{[...new Set([l.estate,l.town,l.county].filter(Boolean))].join(", ")}</option>)}</select></div>
    <div><label htmlFor="category_id">Property type</label><select id="category_id" name="category_id" required value={form.category_id} onChange={change}><option value="">Choose a property type</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+    <div><label htmlFor="latitude">Latitude (optional)</label><input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" placeholder="e.g. 0.0712" value={form.latitude} onChange={change}/></div>
+    <div><label htmlFor="longitude">Longitude (optional)</label><input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" placeholder="e.g. 37.6512" value={form.longitude} onChange={change}/></div>
+   </div>
+   <div>
+    <button type="button" className="btn secondary" onClick={useMyLocation}>Use my current location</button>
+    <p className="muted small">Stand at the property and tap the button, or copy the coordinates from Google Maps (right-click the spot). Tenants see an exact pin and get directions when these are set.</p>
+   </div>
    <div><label htmlFor="photos">Photos (up to 8, JPG, PNG or WebP, 5 MB each)</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={choose}/>{photos.length>0&&<p className="muted">{photos.length} selected. The first one is the cover photo.</p>}</div>
    <button className="btn" disabled={busy}>{busy?"Please wait…":"Save property draft"}</button>{status&&<p role="status" className="muted">{status}</p>}
   </form>

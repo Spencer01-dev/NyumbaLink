@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from app.core.auth import current_user, require_role
 from app.core.db import get_supabase
 
@@ -44,6 +46,19 @@ def reject_property(property_id: str, user=Depends(current_user)):
         "status": "rejected"
     }).eq("id", property_id).eq("status", "pending").execute()
     if not result.data: raise HTTPException(404, "Pending property not found")
+    return result.data[0]
+
+class StatusChange(BaseModel):
+    status: Literal["draft", "pending", "published", "rejected", "occupied", "archived"]
+
+@router.patch("/properties/{property_id}/status")
+def set_property_status(property_id: str, payload: StatusChange, user=Depends(current_user)):
+    require_role(user, {"admin"})
+    values = {"status": payload.status}
+    if payload.status == "published":
+        values["published_at"] = datetime.now(timezone.utc).isoformat()
+    result = get_supabase().table("properties").update(values).eq("id", property_id).execute()
+    if not result.data: raise HTTPException(404, "Property not found")
     return result.data[0]
 
 @router.get("/overview")

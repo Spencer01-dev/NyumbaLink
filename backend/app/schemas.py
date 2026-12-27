@@ -11,13 +11,11 @@ class PropertyCreate(BaseModel):
     deposit_amount: Optional[float] = Field(default=None, ge=0)
     bedrooms: int = Field(default=0, ge=0, le=30)
     bathrooms: int = Field(default=1, ge=0, le=30)
-    address_description: Optional[str] = Field(default=None, max_length=1000)
-    furnished: bool = False
-    parking_available: bool = False
-    contact_name: Optional[str] = None
-    contact_phone: Optional[str] = None
+    address_description: Optional[str] = None
     latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    furnished: bool = False
+    parking_available: bool = False
 
 class InquiryCreate(BaseModel):
     property_id: UUID

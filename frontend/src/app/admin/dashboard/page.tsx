@@ -7,6 +7,7 @@ import { authed, day, ksh } from "@/lib/authed";
 
 const NAV = [{ id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "listings", label: "Listings", icon: List }];
 const PAGE = 8;
+const STATUSES = ["draft", "pending", "published", "rejected", "occupied", "archived"];
 
 export default function AdminDashboard() {
   const [data, setData] = useState<any>(null);
@@ -34,10 +35,10 @@ export default function AdminDashboard() {
     setPassword(""); await load();
   }
 
-  async function moderate(id: string, action: "approve" | "reject") {
+  async function changeStatus(id: string, status: string) {
     setBusy(id);
-    try { await authed(`/admin/properties/${id}/${action}`, "POST"); await load(); }
-    catch (e) { setNotice(e instanceof Error ? e.message : "Action failed"); }
+    try { await authed(`/admin/properties/${id}/status`, "PATCH", { status }); await load(); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Could not change the status"); }
     finally { setBusy(""); }
   }
 
@@ -112,7 +113,7 @@ export default function AdminDashboard() {
           <input aria-label="Search listings" placeholder="Search title, code or owner" value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} />
           <select aria-label="Filter by status" value={status} onChange={e => { setStatus(e.target.value); setPage(0); }}>
             <option value="">All statuses</option>
-            {["draft", "pending", "published", "rejected", "occupied", "archived"].map(s => <option key={s}>{s}</option>)}
+            {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
         <div className="scroll">
@@ -126,10 +127,12 @@ export default function AdminDashboard() {
                 <td>{p.property_categories?.name}</td>
                 <td>{day(p.created_at)}</td>
                 <td><Badge status={p.status} /></td>
-                <td>{p.status === "pending" && <div style={{ display: "flex", gap: 6 }}>
-                  <button className="btn mini" disabled={busy === p.id} onClick={() => moderate(p.id, "approve")}>Approve</button>
-                  <button className="btn secondary mini" disabled={busy === p.id} onClick={() => moderate(p.id, "reject")}>Reject</button>
-                </div>}</td>
+                <td>
+                  <select aria-label={`Change status of ${p.title}`} value={p.status} disabled={busy === p.id}
+                    onChange={e => changeStatus(p.id, e.target.value)} style={{ width: 150, padding: "7px 8px" }}>
+                    {STATUSES.map(s => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
+                  </select>
+                </td>
               </tr>)}
               {!rows.length && <tr><td colSpan={7} className="muted">No listings match.</td></tr>}
             </tbody>

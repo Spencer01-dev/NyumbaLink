@@ -7,6 +7,7 @@ export default async function PropertyDetail({ params }: { params: Promise<{ id:
   try { p = await api<any>(`/properties/${id}`); } catch {}
   if (!p) return <main className="container" style={{ padding: "60px 0" }}><h1>Property not found</h1><p className="muted">This listing may have been removed or is not available.</p></main>;
   const images = (p.property_images || []).filter((i: any) => i.url);
+  const hasPin = p.latitude != null && p.longitude != null;
   return <main className="container" style={{ padding: "35px 0" }}>
     <span className="muted">{p.property_code}</span><h1 style={{ fontSize: 34, margin: "6px 0" }}>{p.title}</h1>
     <p className="muted">{p.locations?.estate}, {p.locations?.town}, {p.locations?.county}</p>
@@ -16,6 +17,8 @@ export default async function PropertyDetail({ params }: { params: Promise<{ id:
         <strong style={{ fontSize: 28, color: "#087f5b" }}>KSh {Number(p.monthly_rent).toLocaleString("en-KE")} / month</strong>
         <p style={{ whiteSpace: "pre-line" }}>{p.description}</p>
         <p className="muted">{p.bedrooms} bedrooms · {p.bathrooms} bathrooms{p.deposit_amount ? ` · Deposit KSh ${Number(p.deposit_amount).toLocaleString("en-KE")}` : ""}</p>
+        {hasPin && <a className="btn secondary" target="_blank" rel="noreferrer"
+          href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`}>Get directions</a>}
       </div>
       <InquiryForm propertyId={p.id} />
     </div>
