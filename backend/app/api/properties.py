@@ -1,3 +1,4 @@
+from app.core.commission_guard import overdue_commissions
 import secrets
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -118,6 +119,11 @@ def save_image(property_id: str, user, data: bytes):
 @router.post("/{property_id}/submit")
 def submit_property(property_id: UUID, user=Depends(current_user)):
     require_role(user, {"landlord"})
+    db = get_supabase()
+    overdue = overdue_commissions(db, user.id)
+    if overdue["blocked"]:
+        raise HTTPException(402, f"You have {overdue['count']} unpaid commission(s) older than {overdue['grace_days']} days "
+                                 f"(KSh {overdue['total']:,.0f}). Pay them before submitting new listings.")
     result = get_supabase().table("properties").update({"status": "pending"}).eq(
         "id", str(property_id)
     ).eq("landlord_id", user.id).in_("status", ["draft", "rejected"]).execute()
@@ -143,7 +149,7 @@ def set_location(property_id: UUID, payload: LocationUpdate, user=Depends(curren
     return result.data[0]
 
 def owned_property(db, property_id: str, user):
-    row = db.table("properties").select("id,status").eq("id", property_id).eq(
+    row = db.table("properties").select("id,status,title,property_code").eq("id", property_id).eq(
         "landlord_id", user.id).maybe_single().execute().data
     if not row: raise HTTPException(404, "Property not found")
     return row
@@ -166,7 +172,14 @@ def set_availability(property_id: UUID, payload: AvailabilityUpdate, user=Depend
     if row["status"] not in ("published", "occupied"):
         raise HTTPException(409, "Only listings that are live can be marked vacant or rented. Drafts and listings awaiting review are handled by the administrator.")
     values = {"status": payload.status, "rented_at": datetime.now(timezone.utc).isoformat() if payload.status == "occupied" else None}
-    return db.table("properties").update(values).eq("id", str(property_id)).execute().data[0]
+    updated = db.table("properties").update(values).eq("id", str(property_id)).execute().data[0]
+    if payload.status == "occupied":
+        # Marked rented by hand: no online payment, so the admin should check that a commission is owed.
+        db.table("admin_alerts").insert({
+            "kind": "manual_rented", "property_id": str(property_id), "landlord_id": user.id,
+            "message": f"{row.get('title') or 'A listing'} ({row.get('property_code') or row['id']}) was marked rented by the landlord without an online payment. Check the commission.",
+        }).execute()
+    return updated
 
 @router.delete("/{property_id}/images/{image_id}")
 def delete_image(property_id: UUID, image_id: UUID, user=Depends(current_user)):

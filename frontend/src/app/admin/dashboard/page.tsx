@@ -83,6 +83,16 @@ export default function AdminDashboard() {
     {!data ? (!notice && !["commissions", "landlords"].includes(tab) && <p className="muted">Loading…</p>) : ["commissions", "landlords"].includes(tab) ? null : <>
       {tab === "overview" && <>
         <h1 className="page-title">Overview</h1>
+        {data.alerts?.length > 0 && <section className="card" style={{ padding: 18, marginBottom: 16 }}>
+          <h2 className="section-title" style={{ marginTop: 0 }}>Alerts ({data.alerts.length})</h2>
+          {data.alerts.map((a: any) => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", padding: "10px 0", borderTop: "1px solid #eef1f0" }}>
+            <div><b>{a.kind.replaceAll("_", " ")}</b><div className="small">{a.message}</div><span className="muted small">{day(a.created_at)}</span></div>
+            <button className="btn secondary" onClick={async () => {
+              try { await authed(`/admin/alerts/${a.id}/resolve`, "POST"); await load(); setNotice("Alert resolved."); }
+              catch (e) { setNotice(e instanceof Error ? e.message : "Could not resolve"); }
+            }}>Mark resolved</button>
+          </div>)}
+        </section>}
         <div className="stats">
           <Stat label="Published" value={tally("published")} icon={Building2} color="#087f5b" />
           <Stat label="Awaiting review" value={tally("pending")} icon={Clock} color="#e8890c" />

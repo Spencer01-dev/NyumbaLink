@@ -75,7 +75,10 @@ def overview(user=Depends(current_user)):
     def count(table):
         return db.table(table).select("id", count="exact").limit(1).execute().count or 0
     commissions = db.table("commissions").select("commission_amount,status").execute().data or []
+    alerts = db.table("admin_alerts").select("id,kind,message,created_at,property_id").is_(
+        "resolved_at", "null").order("created_at", desc=True).limit(50).execute().data or []
     return {
+        "alerts": alerts,
         "properties": properties,
         "landlords": count("landlord_profiles"),
         "inquiries": count("inquiries"),
@@ -133,3 +136,12 @@ def mark_commission_paid(commission_id: str, user=Depends(current_user)):
     }).eq("id", commission_id).neq("status", "paid").execute()
     if not result.data: raise HTTPException(404, "No unpaid commission with that id")
     return result.data[0]
+
+@router.post("/alerts/{alert_id}/resolve")
+def resolve_alert(alert_id: str, user=Depends(current_user)):
+    require_role(user, {"admin"})
+    from datetime import datetime, timezone
+    result = get_supabase().table("admin_alerts").update(
+        {"resolved_at": datetime.now(timezone.utc).isoformat()}).eq("id", alert_id).execute().data
+    if not result: raise HTTPException(404, "Alert not found")
+    return result[0]

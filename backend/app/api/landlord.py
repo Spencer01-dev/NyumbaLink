@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from app.core.auth import current_user, require_role
 from app.core.db import get_supabase
 from app.api.properties import with_image_urls
+from app.core.commission_guard import overdue_commissions
 
 router = APIRouter(prefix="/landlord", tags=["Landlord"])
 
@@ -38,6 +39,7 @@ def overview(user=Depends(current_user)):
         "*,locations(county,town,estate),property_categories(name),property_images(id,storage_path,is_cover,display_order)"
     ).eq("landlord_id", user.id).order("created_at", desc=True).execute().data or []
     return {
+        "overdue": overdue_commissions(db, user.id),
         "properties": with_image_urls(properties),
         "inquiries": landlord_inquiries(user),
         "commissions": landlord_commissions(user),

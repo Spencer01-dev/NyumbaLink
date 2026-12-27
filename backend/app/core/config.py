@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     payhero_platform_channel_id: int = 0
     payhero_callback_base: str = ""
     payhero_callback_secret: str = ""
+    # Landlords with commissions unpaid for longer than this cannot submit new listings.
+    commission_grace_days: int = 14
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

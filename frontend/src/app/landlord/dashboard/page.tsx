@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, CheckCircle2, LayoutDashboard, MessageSquare, Wallet } from "lucide-react";
+import { Building2, CheckCircle2, LayoutDashboard, MessageSquare, Users, Wallet } from "lucide-react";
 import DashboardShell, { Badge, Stat } from "@/components/DashboardShell";
 import { authed, day, ksh } from "@/lib/authed";
 import { captureHere } from "@/lib/geo";
+import ClientsPanel, { type Client } from "@/components/ClientsPanel";
 
 const NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "properties", label: "Properties", icon: Building2 },
+  { id: "clients", label: "Clients", icon: Users },
   { id: "inquiries", label: "Inquiries", icon: MessageSquare },
   { id: "commissions", label: "Commissions", icon: Wallet },
 ];
@@ -21,7 +23,10 @@ export default function LandlordDashboard() {
   const [busy, setBusy] = useState("");
 
   async function load() {
-    try { setData(await authed("/landlord/overview")); setNotice(""); }
+    try {
+      const [overview, clients] = await Promise.all([authed<any>("/landlord/overview"), authed<Client[]>("/landlord/clients")]);
+      setData({ ...overview, clients }); setNotice("");
+    }
     catch (e) {
       const message = e instanceof Error ? e.message : "Unable to load dashboard";
       if (message === "SIGNED_OUT") setSignedOut(true); else setNotice(message);
@@ -56,6 +61,7 @@ export default function LandlordDashboard() {
   const properties: any[] = data?.properties || [];
   const inquiries: any[] = data?.inquiries || [];
   const commissions: any[] = data?.commissions || [];
+  const clients: Client[] = data?.clients || [];
   const due = commissions.filter(c => c.status !== "paid").reduce((s, c) => s + Number(c.commission_amount), 0);
   const show = (id: string) => tab === "overview" || tab === id;
 
@@ -65,10 +71,15 @@ export default function LandlordDashboard() {
       <Link className="btn" href="/landlord/properties/new">+ Add property</Link>
     </div>
     {notice && <p role="status" className="card" style={{ padding: 16 }}>{notice}</p>}
+    {data?.overdue?.blocked && <p className="warn" role="alert" style={{ marginBottom: 16 }}>
+      You have {data.overdue.count} unpaid commission{data.overdue.count > 1 ? "s" : ""} older than {data.overdue.grace_days} days
+      (KSh {Number(data.overdue.total).toLocaleString("en-KE")}). Pay them to submit new listings for review.
+    </p>}
     {!data ? !notice && <p className="muted">Loading…</p> : <>
       {tab === "overview" && <div className="stats">
         <Stat label="Total properties" value={properties.length} icon={Building2} color="#087f5b" />
         <Stat label="Published" value={properties.filter(p => p.status === "published").length} icon={CheckCircle2} color="#65a30d" />
+        <Stat label="Clients" value={clients.length} icon={Users} color="#0ea5e9" />
         <Stat label="Inquiries" value={inquiries.length} icon={MessageSquare} color="#6366f1" />
         <Stat label="Commissions due" value={ksh(due)} icon={Wallet} color="#e8890c" />
       </div>}
@@ -90,12 +101,15 @@ export default function LandlordDashboard() {
                 {p.latitude == null ? "Use my exact location here" : "Update exact location"}
               </button>
               <Link className="btn secondary" style={{ width: "100%", marginTop: 8 }} href={`/landlord/properties/${p.id}/edit`}>Edit property</Link>
-              {["draft", "rejected"].includes(p.status) && <button className="btn" style={{ width: "100%", marginTop: 12 }} disabled={busy === p.id} onClick={() => submit(p.id)}>Submit for review</button>}
+              {["draft", "rejected"].includes(p.status) && <button className="btn" style={{ width: "100%", marginTop: 12 }} disabled={busy === p.id || !!data?.overdue?.blocked} onClick={() => submit(p.id)}>Submit for review</button>}
             </div>
           </article>;
         })}</div>
         {!properties.length && <p className="card" style={{ padding: 20 }}>No properties yet. Add your first one.</p>}
       </section>}
+
+      {show("clients") && <ClientsPanel clients={clients} notify={setNotice}
+        reload={async () => { await load(); }} />}
 
       {show("inquiries") && <section>
         <h2 className="section-title">Inquiries</h2>
