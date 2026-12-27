@@ -15,6 +15,12 @@ class Settings(BaseSettings):
     mpesa_shortcode: str = ""
     mpesa_passkey: str = ""
     mpesa_callback_url: str = ""
+    # PayHero (https://docs.payhero.co.ke). Keep payhero_enabled false until credentials and callbacks are tested.
+    payhero_enabled: bool = False
+    payhero_auth_token: str = ""
+    payhero_platform_channel_id: int = 0
+    payhero_callback_base: str = ""
+    payhero_callback_secret: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

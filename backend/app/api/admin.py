@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.core.auth import current_user, require_role
 from app.core.db import get_supabase
+from app.core.config import settings
+from app.api.payments import start_stk_payment
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 
@@ -79,3 +81,55 @@ def overview(user=Depends(current_user)):
         "inquiries": count("inquiries"),
         "commissions_due": sum(float(c["commission_amount"]) for c in commissions if c["status"] != "paid"),
     }
+
+class ChannelUpdate(BaseModel):
+    channel_id: int = Field(gt=0)
+
+@router.get("/landlords")
+def list_landlords(user=Depends(current_user)):
+    require_role(user, {"admin"})
+    return get_supabase().table("landlord_profiles").select(
+        "id,business_name,payhero_channel_id,profiles(full_name,email,phone)"
+    ).order("created_at", desc=True).execute().data or []
+
+@router.put("/landlords/{landlord_id}/payment-channel")
+def set_payment_channel(landlord_id: str, payload: ChannelUpdate, user=Depends(current_user)):
+    require_role(user, {"admin"})
+    result = get_supabase().table("landlord_profiles").update({"payhero_channel_id": payload.channel_id}).eq(
+        "id", landlord_id).execute()
+    if not result.data: raise HTTPException(404, "Landlord not found")
+    return result.data[0]
+
+@router.get("/commissions")
+def list_commissions(user=Depends(current_user)):
+    require_role(user, {"admin"})
+    return get_supabase().table("commissions").select(
+        "*,landlord_profiles(business_name,profiles(full_name,phone)),inquiries(tenant_name,properties(title))"
+    ).order("created_at", desc=True).limit(500).execute().data or []
+
+@router.post("/commissions/{commission_id}/request-payment")
+def request_commission_payment(commission_id: str, user=Depends(current_user)):
+    require_role(user, {"admin"})
+    if not settings.payhero_enabled: raise HTTPException(503, "Online payments are not switched on yet")
+    if not settings.payhero_platform_channel_id: raise HTTPException(503, "Platform payment channel is not configured")
+    db = get_supabase()
+    commission = db.table("commissions").select("id,status,commission_amount,landlord_id").eq(
+        "id", commission_id).maybe_single().execute().data
+    if not commission: raise HTTPException(404, "Commission not found")
+    if commission["status"] == "paid": raise HTTPException(409, "This commission is already paid")
+    landlord = db.table("landlord_profiles").select("profiles(phone)").eq(
+        "id", commission["landlord_id"]).maybe_single().execute().data or {}
+    phone = (landlord.get("profiles") or {}).get("phone")
+    if not phone: raise HTTPException(409, "The landlord has no phone number on file")
+    return start_stk_payment(
+        db, purpose="commission", amount=commission["commission_amount"], phone_raw=phone,
+        channel_id=settings.payhero_platform_channel_id, reference_prefix="NLC", commission_id=commission["id"])
+
+@router.post("/commissions/{commission_id}/mark-paid")
+def mark_commission_paid(commission_id: str, user=Depends(current_user)):
+    require_role(user, {"admin"})
+    result = get_supabase().table("commissions").update({
+        "status": "paid", "paid_at": datetime.now(timezone.utc).isoformat()
+    }).eq("id", commission_id).neq("status", "paid").execute()
+    if not result.data: raise HTTPException(404, "No unpaid commission with that id")
+    return result.data[0]

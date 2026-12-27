@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import InquiryForm from "@/components/InquiryForm";
+import PayRent from "@/components/PayRent";
 
 export default async function PropertyDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,7 +21,10 @@ export default async function PropertyDetail({ params }: { params: Promise<{ id:
         {hasPin && <a className="btn secondary" target="_blank" rel="noreferrer"
           href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`}>Get directions</a>}
       </div>
-      <InquiryForm propertyId={p.id} />
+      <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
+        <PayRent propertyId={p.id} monthlyRent={Number(p.monthly_rent)} deposit={p.deposit_amount ? Number(p.deposit_amount) : null} />
+        <InquiryForm propertyId={p.id} />
+      </div>
     </div>
   </main>;
 }

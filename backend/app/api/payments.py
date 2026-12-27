@@ -1,14 +1,136 @@
+import secrets
+from datetime import datetime, timezone
+from typing import Literal
+from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
+from app.core import payhero as ph
+from app.core.config import settings
+from app.core.db import get_supabase
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
-@router.post("/mpesa/stk-push")
-def stk_push_placeholder():
-    raise HTTPException(501, "Daraja STK Push is not implemented. Do not accept live payments until callback verification and reconciliation are complete.")
+class RentPaymentRequest(BaseModel):
+    property_id: UUID
+    tenant_name: str = Field(min_length=2, max_length=150)
+    tenant_phone: str = Field(min_length=7, max_length=20)
+    purpose: Literal["rent_first_month", "rent_deposit"]
 
-@router.post("/mpesa/callback")
-async def mpesa_callback(request: Request):
-    # Deliberately does not mark payments as paid. Implement signature/source validation,
-    # checkout request matching, amount/phone checks, idempotency and reconciliation.
-    await request.json()
-    return {"ResultCode": 1, "ResultDesc": "Callback handler is not configured"}
+def require_enabled():
+    if not settings.payhero_enabled: raise HTTPException(503, "Online payments are not switched on yet")
+
+def callback_url() -> str:
+    if not settings.payhero_callback_base or not settings.payhero_callback_secret:
+        raise HTTPException(503, "Payment callback is not configured")
+    return f"{settings.payhero_callback_base.rstrip('/')}{settings.api_v1_prefix}/payments/payhero/callback?secret={settings.payhero_callback_secret}"
+
+def start_stk_payment(db, *, purpose, amount, phone_raw, channel_id, reference_prefix,
+                      inquiry_id=None, commission_id=None, customer_name=None):
+    """Records a pending payment, then asks PayHero to send the M-Pesa prompt."""
+    phone = ph.normalize_phone(phone_raw)
+    value = round(float(amount), 2)
+    if value <= 0: raise HTTPException(400, "Amount must be more than zero")
+    reference = f"{reference_prefix}-{secrets.token_hex(8).upper()}"
+    payment = db.table("payments").insert({
+        "purpose": purpose, "inquiry_id": inquiry_id, "commission_id": commission_id,
+        "amount": value, "payer_phone": phone, "payment_method": "m-pesa",
+        "provider_reference": reference, "status": "pending",
+    }).execute().data[0]
+    try:
+        result = ph.initiate_stk(channel_id, int(round(value)), phone, reference, callback_url(), customer_name)
+    except HTTPException:
+        db.table("payments").update({"status": "failed"}).eq("id", payment["id"]).execute()
+        raise
+    db.table("payments").update({
+        "payhero_reference": result.get("reference"), "checkout_request_id": result.get("CheckoutRequestID"),
+    }).eq("id", payment["id"]).execute()
+    return {"reference": reference, "status": "pending"}
+
+@router.post("/rent")
+def start_rent_payment(payload: RentPaymentRequest):
+    require_enabled()
+    phone = ph.normalize_phone(payload.tenant_phone)
+    db = get_supabase()
+    prop = db.table("properties").select("id,status,monthly_rent,deposit_amount,landlord_id").eq(
+        "id", str(payload.property_id)).maybe_single().execute().data
+    if not prop or prop["status"] != "published": raise HTTPException(404, "Available listing not found")
+    landlord = db.table("landlord_profiles").select("payhero_channel_id").eq(
+        "id", prop["landlord_id"]).maybe_single().execute().data or {}
+    if not landlord.get("payhero_channel_id"):
+        raise HTTPException(409, "Online payment is not set up for this landlord yet. Please contact the landlord instead.")
+    amount = prop["monthly_rent"] if payload.purpose == "rent_first_month" else prop["deposit_amount"]
+    if not amount: raise HTTPException(409, "No deposit amount is listed for this house.")
+    inquiry = db.table("inquiries").insert({
+        "property_id": str(payload.property_id), "tenant_name": payload.tenant_name,
+        "tenant_phone": phone, "message": f"Online payment: {payload.purpose}",
+        "referral_code": "NL-REF-" + secrets.token_hex(5).upper(), "source": "website",
+    }).execute().data[0]
+    return start_stk_payment(
+        db, purpose=payload.purpose, amount=amount, phone_raw=phone,
+        channel_id=landlord["payhero_channel_id"], reference_prefix="NLP",
+        inquiry_id=inquiry["id"], customer_name=payload.tenant_name)
+
+@router.get("/rent/{reference}")
+def rent_payment_status(reference: str):
+    row = get_supabase().table("payments").select("status,amount,purpose").eq(
+        "provider_reference", reference).maybe_single().execute().data
+    if not row or not row["purpose"].startswith("rent"): raise HTTPException(404, "Payment not found")
+    return {"status": row["status"], "amount": row["amount"]}
+
+def _record_rental(db, payment, now):
+    if payment["purpose"] != "rent_first_month":
+        return  # Deposits are recorded but carry no commission.
+    inquiry = db.table("inquiries").select("id,properties!inner(landlord_id)").eq(
+        "id", payment["inquiry_id"]).maybe_single().execute().data
+    if not inquiry: return
+    landlord_id = inquiry["properties"]["landlord_id"]
+    db.table("inquiries").update({"status": "rented", "landlord_confirmed": True, "rented_at": now}).eq(
+        "id", inquiry["id"]).execute()
+    rule = db.table("commission_rules").select("rate_percent").eq("landlord_id", landlord_id).eq(
+        "agreement_status", "active").is_("effective_until", "null").order(
+        "effective_from", desc=True).limit(1).execute().data
+    if not rule:
+        db.table("payments").update({"status": "paid_no_agreement"}).eq("id", payment["id"]).execute()
+        return
+    rate = float(rule[0]["rate_percent"])
+    db.table("commissions").insert({
+        "inquiry_id": inquiry["id"], "landlord_id": landlord_id,
+        "rental_amount": payment["amount"], "agreed_rate": rate,
+        "commission_amount": round(float(payment["amount"]) * rate / 100, 2), "status": "pending",
+    }).execute()
+
+def _mark_paid(db, payment, result):
+    now = datetime.now(timezone.utc).isoformat()
+    paid = result.get("amount")
+    if paid is not None and abs(float(paid) - float(payment["amount"])) > 1:
+        db.table("payments").update({"status": "amount_mismatch"}).eq("id", payment["id"]).eq("status", "pending").execute()
+        return
+    # Only one callback can move a payment from pending to paid, so repeats do nothing.
+    claimed = db.table("payments").update({
+        "status": "paid", "paid_at": now,
+        "mpesa_receipt": result.get("mpesa_receipt") or result.get("provider_reference"),
+    }).eq("id", payment["id"]).eq("status", "pending").execute().data
+    if not claimed: return
+    if payment["purpose"] == "commission":
+        db.table("commissions").update({"status": "paid", "paid_at": now}).eq("id", payment["commission_id"]).execute()
+    else:
+        _record_rental(db, payment, now)
+
+@router.post("/payhero/callback")
+async def payhero_callback(request: Request):
+    if not settings.payhero_callback_secret or request.query_params.get("secret") != settings.payhero_callback_secret:
+        raise HTTPException(401, "Unauthorised")
+    body = await request.json()
+    data = body.get("response") if isinstance(body, dict) and isinstance(body.get("response"), dict) else (body if isinstance(body, dict) else {})
+    reference = data.get("ExternalReference") or data.get("external_reference")
+    if not reference: return {"received": True}
+    db = get_supabase()
+    payment = db.table("payments").select("*").eq("provider_reference", reference).maybe_single().execute().data
+    if not payment or payment["status"] != "pending": return {"received": True}
+    result = ph.transaction_status(payment["payhero_reference"] or reference)
+    state = str(result.get("status", "")).upper()
+    if state == "SUCCESS":
+        _mark_paid(db, payment, result)
+    elif state == "FAILED":
+        db.table("payments").update({"status": "failed"}).eq("id", payment["id"]).eq("status", "pending").execute()
+    return {"received": True}

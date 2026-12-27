@@ -1,11 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Building2, Clock, LayoutDashboard, List, MessageSquare, Users } from "lucide-react";
+import { Building2, Clock, LayoutDashboard, List, MessageSquare, Users, Wallet } from "lucide-react";
+import { AdminCommissions, AdminLandlords } from "@/components/AdminMoney";
 import DashboardShell, { Badge, Stat } from "@/components/DashboardShell";
 import { supabase } from "@/lib/supabase";
 import { authed, day, ksh } from "@/lib/authed";
 
-const NAV = [{ id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "listings", label: "Listings", icon: List }];
+const NAV = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "listings", label: "Listings", icon: List },
+  { id: "commissions", label: "Commissions", icon: Wallet }, { id: "landlords", label: "Landlords", icon: Users },
+];
 const PAGE = 8;
 const STATUSES = ["draft", "pending", "published", "rejected", "occupied", "archived"];
 
@@ -74,7 +78,9 @@ export default function AdminDashboard() {
 
   return <DashboardShell role="Administrator" items={NAV} active={tab} onSelect={setTab}>
     {notice && <p role="status" className="card" style={{ padding: 16 }}>{notice}</p>}
-    {!data ? !notice && <p className="muted">Loading…</p> : <>
+    {tab === "commissions" && <AdminCommissions />}
+    {tab === "landlords" && <AdminLandlords />}
+    {!data ? (!notice && !["commissions", "landlords"].includes(tab) && <p className="muted">Loading…</p>) : ["commissions", "landlords"].includes(tab) ? null : <>
       {tab === "overview" && <>
         <h1 className="page-title">Overview</h1>
         <div className="stats">
