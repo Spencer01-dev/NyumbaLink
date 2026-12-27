@@ -1,16 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, CheckCircle2, LayoutDashboard, MessageSquare, Users, Wallet } from "lucide-react";
+import { Building2, CheckCircle2, LayoutDashboard, MessageSquare, UserCheck, Users, Wallet } from "lucide-react";
 import DashboardShell, { Badge, Stat } from "@/components/DashboardShell";
 import { authed, day, ksh } from "@/lib/authed";
 import { captureHere } from "@/lib/geo";
 import ClientsPanel, { type Client } from "@/components/ClientsPanel";
+import TenantsPanel, { type Tenant } from "@/components/TenantsPanel";
 
 const NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "properties", label: "Properties", icon: Building2 },
   { id: "clients", label: "Clients", icon: Users },
+  { id: "tenants", label: "Tenants", icon: UserCheck },
   { id: "inquiries", label: "Inquiries", icon: MessageSquare },
   { id: "commissions", label: "Commissions", icon: Wallet },
 ];
@@ -25,7 +27,10 @@ export default function LandlordDashboard() {
   async function load() {
     try {
       const [overview, clients] = await Promise.all([authed<any>("/landlord/overview"), authed<Client[]>("/landlord/clients")]);
-      setData({ ...overview, clients }); setNotice("");
+      // A problem with tenants must not blank the rest of the dashboard.
+      let problem = "";
+      const tenants = await authed<Tenant[]>("/landlord/tenants").catch(e => { problem = `Tenants: ${e.message}`; return [] as Tenant[]; });
+      setData({ ...overview, clients, tenants }); setNotice(problem);
     }
     catch (e) {
       const message = e instanceof Error ? e.message : "Unable to load dashboard";
@@ -109,6 +114,9 @@ export default function LandlordDashboard() {
       </section>}
 
       {show("clients") && <ClientsPanel clients={clients} notify={setNotice}
+        reload={async () => { await load(); }} />}
+
+      {show("tenants") && <TenantsPanel tenants={data.tenants} properties={properties} notify={setNotice}
         reload={async () => { await load(); }} />}
 
       {show("inquiries") && <section>

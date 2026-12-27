@@ -7,7 +7,7 @@ export type TenantPayment = { id: string; amount: number; method: string; period
 export type Tenant = {
   id: string; name: string; phone: string; property_id?: string | null; property_title?: string | null;
   monthly_rent: number; rent_due_day: number; move_in_date?: string | null; status: string;
-  fee_paid: boolean; join_code: string; has_account: boolean; period: string; paid_this_period: number; period_status: string; history: TenantPayment[];
+  fee_paid: boolean; house_number?: string | null; join_code: string; has_account: boolean; period: string; paid_this_period: number; period_status: string; history: TenantPayment[];
 };
 type Property = { id: string; title: string };
 
@@ -84,6 +84,25 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
     finally { setBusy(""); }
   }
 
+  async function saveDetails(e: React.FormEvent<HTMLFormElement>, t: Tenant) {
+    e.preventDefault();
+    const values = new FormData(e.currentTarget);
+    try {
+      await authed(`/landlord/tenants/${t.id}`, "PATCH", {
+        house_number: String(values.get("house_number")).trim() || null, monthly_rent: Number(values.get("monthly_rent")),
+      });
+      await reload(); notify("Tenant details saved.");
+    } catch (err) { notify(err instanceof Error ? err.message : "Could not save"); }
+  }
+
+  async function removePayment(t: Tenant, paymentId: string) {
+    if (!window.confirm("Remove this payment? The rent will count as unpaid again.")) return;
+    try {
+      await authed(`/landlord/tenants/${t.id}/payments/${paymentId}`, "DELETE");
+      await reload(); notify("Payment removed.");
+    } catch (err) { notify(err instanceof Error ? err.message : "Could not remove the payment"); }
+  }
+
   async function recordPayment(t: Tenant) {
     setBusy("pay");
     try {
@@ -145,7 +164,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
       <tbody>{tenants.map(t => <tr key={t.id} onClick={() => { setOpenId(t.id === openId ? null : t.id); setPay({ amount: "", method: "cash", reference: "", period: "" }); }}
         style={{ cursor: "pointer", background: t.id === openId ? "#f0f7f4" : undefined }}>
         <td><b>{t.name}</b><small className="muted">{t.phone}</small></td>
-        <td>{t.property_title || <span className="muted">—</span>}</td>
+        <td>{t.property_title || <span className="muted">—</span>}{t.house_number && <small className="muted">House {t.house_number}</small>}</td>
         <td>{ksh(t.monthly_rent)}<small className="muted">due day {t.rent_due_day}</small></td>
         <td><Badge status={t.period_status} /></td>
         <td>{ksh(t.paid_this_period)}</td>
@@ -163,6 +182,12 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
         Rent {ksh(selected.monthly_rent)} due on day {selected.rent_due_day} · Paid this month {ksh(selected.paid_this_period)} of {ksh(selected.monthly_rent)}
         {selected.move_in_date ? ` · Moved in ${day(selected.move_in_date)}` : ""}
       </p>
+
+      <form key={selected.id} onSubmit={e => saveDetails(e, selected)} style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 12 }}>
+        <div><label htmlFor="e-house">House number</label><input id="e-house" name="house_number" maxLength={30} defaultValue={selected.house_number || ""} /></div>
+        <div><label htmlFor="e-rent">Monthly rent (KSh)</label><input id="e-rent" name="monthly_rent" type="number" min={1} required defaultValue={selected.monthly_rent} /></div>
+        <button className="btn secondary">Save details</button>
+      </form>
 
       {selected.status === "awaiting_fee" && <div className="warn" style={{ marginBottom: 12 }}>
         <p style={{ margin: "0 0 8px" }}>This tenant is not active yet. Approve the {ksh(100)} M-Pesa prompt on your phone.</p>
@@ -205,11 +230,12 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
 
       <h4 style={{ marginBottom: 6, marginTop: 18 }}>Payment history</h4>
       <div className="scroll"><table>
-        <thead><tr><th>Date</th><th>Month</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead>
+        <thead><tr><th>Date</th><th>Month</th><th>Amount</th><th>Method</th><th>Reference</th><th></th></tr></thead>
         <tbody>{selected.history.map(h => <tr key={h.id}>
           <td>{day(h.paid_at)}</td><td>{h.period}</td><td>{ksh(h.amount)}</td><td>{h.method === "mpesa_site" ? "M-Pesa (site)" : h.method}</td><td>{h.reference || <span className="muted">—</span>}</td>
+          <td>{h.method !== "mpesa_site" && <button type="button" className="btn secondary" onClick={() => removePayment(selected, h.id)}>Remove</button>}</td>
         </tr>)}
-          {!selected.history.length && <tr><td colSpan={5} className="muted">No payments yet.</td></tr>}
+          {!selected.history.length && <tr><td colSpan={6} className="muted">No payments yet.</td></tr>}
         </tbody>
       </table></div>
     </div>}

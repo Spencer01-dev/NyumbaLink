@@ -13,6 +13,7 @@ router = APIRouter(prefix="/landlord/tenants", tags=["Landlord tenants"])
 NAIROBI = timezone(timedelta(hours=3))
 
 class TenantCreate(BaseModel):
+    house_number: Optional[str] = Field(default=None, max_length=30)
     name: str = Field(min_length=2, max_length=150)
     phone: str = Field(min_length=7, max_length=20)
     property_id: Optional[UUID] = None
@@ -21,6 +22,7 @@ class TenantCreate(BaseModel):
     move_in_date: Optional[date] = None
 
 class TenantUpdate(BaseModel):
+    house_number: Optional[str] = Field(default=None, max_length=30)
     name: Optional[str] = Field(default=None, min_length=2, max_length=150)
     phone: Optional[str] = Field(default=None, min_length=7, max_length=20)
     property_id: Optional[UUID] = None
@@ -88,7 +90,7 @@ def list_tenants(user=Depends(current_user)):
         mine = [h for h in history if h["tenant_id"] == t["id"]]
         paid = round(sum(float(h["amount"]) for h in mine if h["period"] == period), 2)
         result.append({
-            "id": t["id"], "name": t["name"], "phone": t["phone"], "property_id": t.get("property_id"),
+            "id": t["id"], "name": t["name"], "phone": t["phone"], "house_number": t.get("house_number"), "property_id": t.get("property_id"),
             "property_title": titles.get(t.get("property_id")), "monthly_rent": float(t["monthly_rent"]),
             "rent_due_day": t["rent_due_day"], "move_in_date": t.get("move_in_date"), "status": t["status"],
             "fee_paid": period in fee_paid_periods(db, t), "join_code": t["join_code"], "has_account": bool(t.get("user_id")), "period": period, "paid_this_period": paid,
@@ -164,6 +166,17 @@ def record_payment(tenant_id: str, payload: ManualPayment, user=Depends(current_
         "amount": round(payload.amount, 2), "method": payload.method, "reference": payload.reference,
         "paid_at": datetime.now(timezone.utc).isoformat(),
     }).execute().data[0]
+
+@router.delete("/{tenant_id}/payments/{payment_id}")
+def remove_payment(tenant_id: str, payment_id: UUID, user=Depends(current_user)):
+    """Undoes a payment the landlord recorded by mistake. Payments made through the site stay."""
+    require_role(user, {"landlord"})
+    db = get_supabase()
+    owned_tenant(db, tenant_id, user)
+    removed = db.table("tenant_payments").delete().eq("id", str(payment_id)).eq(
+        "tenant_id", tenant_id).neq("method", "mpesa_site").execute().data
+    if not removed: raise HTTPException(404, "Only payments you recorded yourself can be removed")
+    return {"removed": True}
 
 @router.post("/{tenant_id}/request-rent")
 def request_rent(tenant_id: str, user=Depends(current_user)):
