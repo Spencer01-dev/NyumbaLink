@@ -12,7 +12,7 @@ class PropertyCreate(BaseModel):
     bedrooms: int = Field(default=0, ge=0, le=30)
     bathrooms: int = Field(default=1, ge=0, le=30)
     address_description: Optional[str] = None
-    house_number: Optional[str] = Field(default=None, max_length=30)
+    house_number: Optional[str] = Field(default=None, max_length=300)
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
 
@@ -49,7 +49,7 @@ class PropertyOut(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 class PropertyUpdate(BaseModel):
-    house_number: Optional[str] = Field(default=None, max_length=30)
+    house_number: Optional[str] = Field(default=None, max_length=300)
     location_id: Optional[UUID] = None
     category_id: Optional[UUID] = None
     title: Optional[str] = Field(default=None, min_length=5, max_length=180)

@@ -84,8 +84,10 @@ def _record_rental(db, payment, now):
         "id", payment["inquiry_id"]).maybe_single().execute().data
     if not inquiry: return
     landlord_id = inquiry["properties"]["landlord_id"]
-    db.table("properties").update({"status": "occupied", "rented_at": now}).eq(
-        "id", inquiry["property_id"]).eq("status", "published").execute()
+    house = db.table("properties").select("house_number").eq("id", inquiry["property_id"]).maybe_single().execute().data or {}
+    if "," not in (house.get("house_number") or ""):
+        db.table("properties").update({"status": "occupied", "rented_at": now}).eq(
+            "id", inquiry["property_id"]).eq("status", "published").execute()
     db.table("inquiries").update({"status": "rented", "landlord_confirmed": True, "rented_at": now}).eq(
         "id", inquiry["id"]).execute()
     rule = db.table("commission_rules").select("rate_percent").eq("landlord_id", landlord_id).eq(

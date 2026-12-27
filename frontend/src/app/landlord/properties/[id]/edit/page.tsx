@@ -177,8 +177,8 @@ export default function EditProperty() {
 
     <form className="card" onSubmit={saveDetails} style={{ padding: 20, marginTop: 16, display: "grid", gap: 14 }}>
       <h2 style={{ margin: 0 }}>Details</h2>
-      <div><label htmlFor="title">Property title</label><input id="title" name="title" required minLength={5} value={form.title || ""} onChange={set} /></div>
-      <div><label htmlFor="house_number">House number</label><input id="house_number" name="house_number" maxLength={30} placeholder="e.g. B4" value={form.house_number || ""} onChange={set} /></div>
+      <div><label htmlFor="title">Rental / plot name</label><input id="title" name="title" required minLength={5} value={form.title || ""} onChange={set} /></div>
+      <div><label htmlFor="house_number">Vacant house numbers (separate with commas)</label><input id="house_number" name="house_number" required maxLength={300} placeholder="e.g. A1, B4, C2" value={form.house_number || ""} onChange={set} /></div>
       <div><label htmlFor="description">Description</label><textarea id="description" name="description" required minLength={20} rows={5} value={form.description || ""} onChange={set} /></div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <div><label htmlFor="monthly_rent">Monthly rent (KES)</label><input id="monthly_rent" name="monthly_rent" type="number" min="1" required value={form.monthly_rent || ""} onChange={set} /></div>

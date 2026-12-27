@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, CheckCircle2, LayoutDashboard, MessageSquare, UserCheck, Users, Wallet } from "lucide-react";
+import { Building2, CheckCircle2, LayoutDashboard, MessageSquare, Users, Wallet } from "lucide-react";
 import DashboardShell, { Badge, Stat } from "@/components/DashboardShell";
 import { authed, day, ksh } from "@/lib/authed";
 import { captureHere } from "@/lib/geo";
@@ -11,8 +11,7 @@ import TenantsPanel, { type Tenant } from "@/components/TenantsPanel";
 const NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "properties", label: "Properties", icon: Building2 },
-  { id: "clients", label: "Clients", icon: Users },
-  { id: "tenants", label: "Tenants", icon: UserCheck },
+  { id: "clients", label: "Tenants & clients", icon: Users },
   { id: "inquiries", label: "Inquiries", icon: MessageSquare },
   { id: "commissions", label: "Commissions", icon: Wallet },
 ];
@@ -98,6 +97,7 @@ export default function LandlordDashboard() {
             <div style={{ padding: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{p.title}</b><Badge status={p.status} /></div>
               <p className="muted small">{p.locations?.estate}, {p.locations?.town} · {p.property_code}</p>
+              {p.house_number && <p className="small">Vacant: <b>{p.house_number}</b></p>}
               <b>{ksh(p.monthly_rent)}</b> <span className="muted small">per month</span>
               {p.latitude == null
                 ? <div className="warn" style={{ marginTop: 12 }}>No exact location yet, so tenants cannot be guided to this house. Visit it and tap below.</div>
@@ -113,10 +113,10 @@ export default function LandlordDashboard() {
         {!properties.length && <p className="card" style={{ padding: 20 }}>No properties yet. Add your first one.</p>}
       </section>}
 
-      {show("clients") && <ClientsPanel clients={clients} notify={setNotice}
+      {show("clients") && <TenantsPanel tenants={data.tenants} properties={properties} notify={setNotice}
         reload={async () => { await load(); }} />}
 
-      {show("tenants") && <TenantsPanel tenants={data.tenants} properties={properties} notify={setNotice}
+      {show("clients") && <ClientsPanel clients={clients} notify={setNotice}
         reload={async () => { await load(); }} />}
 
       {show("inquiries") && <section>

@@ -73,8 +73,8 @@ export default function NewProperty() {
  return <main className="container" style={{padding:"45px 0",maxWidth:720}}>
   <h1 style={{fontSize:34}}>Add a property</h1><p className="muted">Create a draft listing for administrator review.</p>
   <form className="card" style={{padding:24,display:"grid",gap:14}} onSubmit={submit}>
-   <div><label htmlFor="title">Property title</label><input id="title" name="title" required minLength={5} value={form.title} onChange={change}/></div>
-   <div><label htmlFor="house_number">House number</label><input id="house_number" name="house_number" maxLength={30} placeholder="e.g. B4" value={form.house_number} onChange={change}/></div>
+   <div><label htmlFor="title">Rental / plot name</label><input id="title" name="title" required minLength={5} value={form.title} onChange={change}/></div>
+   <div><label htmlFor="house_number">Vacant house numbers (separate with commas)</label><input id="house_number" name="house_number" required maxLength={300} placeholder="e.g. A1, B4, C2" value={form.house_number} onChange={change}/></div>
    <div><label htmlFor="description">Description</label><textarea id="description" name="description" required minLength={20} rows={5} value={form.description} onChange={change}/></div>
    <div><label htmlFor="monthly_rent">Monthly rent (KES)</label><input id="monthly_rent" name="monthly_rent" type="number" min="1" required value={form.monthly_rent} onChange={change}/></div>
    <div><label htmlFor="deposit_amount">Deposit (KES)</label><input id="deposit_amount" name="deposit_amount" type="number" min="0" value={form.deposit_amount} onChange={change}/></div>

@@ -57,7 +57,7 @@ export default function ClientsPanel({ clients, reload, notify }: {
   }
 
   return <section>
-    <h2 className="section-title">Clients</h2>
+    <h2 className="section-title">Enquiries from clients</h2>
     <div className="card" style={{ padding: 14, display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
       <input aria-label="Search clients" placeholder="Search name, phone or property" value={query}
         onChange={e => setQuery(e.target.value)} style={{ maxWidth: 320 }} />

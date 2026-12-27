@@ -11,7 +11,7 @@ export type Tenant = {
 };
 type Property = { id: string; title: string };
 
-const BLANK = { name: "", phone: "", property_id: "", monthly_rent: "", rent_due_day: "1", move_in_date: "" };
+const BLANK = { name: "", phone: "", property_id: "", house_number: "", monthly_rent: "", rent_due_day: "1", move_in_date: "" };
 const METHODS = ["cash", "mpesa", "bank", "other"];
 
 export default function TenantsPanel({ tenants, properties, reload, notify }: {
@@ -53,7 +53,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
     setBusy("add");
     try {
       const res = await authed<any>("/landlord/tenants", "POST", {
-        name: form.name.trim(), phone: form.phone.trim(), property_id: form.property_id || null,
+        name: form.name.trim(), phone: form.phone.trim(), property_id: form.property_id || null, house_number: form.house_number.trim() || null,
         monthly_rent: Number(form.monthly_rent), rent_due_day: Number(form.rent_due_day),
         move_in_date: form.move_in_date || null,
       });
@@ -150,6 +150,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
           <option value="">Not linked</option>
           {properties.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
         </select></div>
+      <div><label htmlFor="t-house">House number</label><input id="t-house" required maxLength={30} value={form.house_number} onChange={e => setForm({ ...form, house_number: e.target.value })} /></div>
       <div><label htmlFor="t-rent">Monthly rent (KSh)</label><input id="t-rent" type="number" min={1} required value={form.monthly_rent} onChange={e => setForm({ ...form, monthly_rent: e.target.value })} /></div>
       <div><label htmlFor="t-due">Rent due on day of month</label><input id="t-due" type="number" min={1} max={28} required value={form.rent_due_day} onChange={e => setForm({ ...form, rent_due_day: e.target.value })} /></div>
       <div><label htmlFor="t-move">Move-in date</label><input id="t-move" type="date" value={form.move_in_date} onChange={e => setForm({ ...form, move_in_date: e.target.value })} /></div>

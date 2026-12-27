@@ -10,7 +10,7 @@ export default async function PropertyDetail({ params }: { params: Promise<{ id:
   const images = (p.property_images || []).filter((i: any) => i.url);
   const hasPin = p.latitude != null && p.longitude != null;
   return <main className="container" style={{ padding: "35px 0" }}>
-    <span className="muted">{p.property_code}</span><h1 style={{ fontSize: 34, margin: "6px 0" }}>{p.title}</h1>
+    <span className="muted">{p.property_code}</span><h1 style={{ fontSize: 34, margin: "6px 0" }}>{p.title}</h1>{p.house_number && <p><b>Vacant houses:</b> {p.house_number}</p>}
     <p className="muted">{p.locations?.estate}, {p.locations?.town}, {p.locations?.county}</p>
     {images.length > 0 && <div className="grid">{images.map((i: any) => <div className="photo card" key={i.url}><img src={i.url} alt={p.title} /></div>)}</div>}
     <div className="split">
