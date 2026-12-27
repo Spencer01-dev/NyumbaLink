@@ -35,7 +35,7 @@ def overview(user=Depends(current_user)):
     require_role(user, {"landlord"})
     db = get_supabase()
     properties = db.table("properties").select(
-        "*,locations(county,town,estate),property_categories(name),property_images(storage_path,is_cover,display_order)"
+        "*,locations(county,town,estate),property_categories(name),property_images(id,storage_path,is_cover,display_order)"
     ).eq("landlord_id", user.id).order("created_at", desc=True).execute().data or []
     return {
         "properties": with_image_urls(properties),

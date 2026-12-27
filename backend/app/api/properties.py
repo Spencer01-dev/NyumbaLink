@@ -56,7 +56,7 @@ def list_properties(
 ):
     db = get_supabase()
     q = public_visibility(db.table("properties").select(
-        "*, locations(county,town,estate), property_categories(name,slug), property_images(storage_path,is_cover,display_order)"
+        "*, locations(county,town,estate), property_categories(name,slug), property_images(id,storage_path,is_cover,display_order)"
     )).order("published_at", desc=True)
     if min_rent is not None: q = q.gte("monthly_rent", min_rent)
     if max_rent is not None: q = q.lte("monthly_rent", max_rent)
@@ -69,14 +69,14 @@ def list_properties(
 @router.get("/featured")
 def featured_properties():
     rows = public_visibility(get_supabase().table("properties").select(
-        "*, locations(county,town,estate), property_categories(name,slug), property_images(storage_path,is_cover,display_order)"
+        "*, locations(county,town,estate), property_categories(name,slug), property_images(id,storage_path,is_cover,display_order)"
     )).eq("is_featured", True).limit(12).execute().data or []
     return with_image_urls(rows)
 
 @router.get("/{property_id}")
 def property_detail(property_id: str):
     result = public_visibility(get_supabase().table("properties").select(
-        "*, locations(county,town,estate), property_categories(name,slug), property_images(storage_path,is_cover,display_order), amenities(name)"
+        "*, locations(county,town,estate), property_categories(name,slug), property_images(id,storage_path,is_cover,display_order), amenities(name)"
     )).eq("id", property_id).maybe_single().execute()
     if not result.data: raise HTTPException(404, "Property not found")
     return with_image_urls([result.data])[0]
@@ -95,7 +95,7 @@ def create_property(payload: PropertyCreate, user=Depends(current_user)):
 @router.get("/landlord/mine")
 def my_properties(user=Depends(current_user)):
     require_role(user, {"landlord"})
-    rows = get_supabase().table("properties").select("*,locations(county,town,estate),property_categories(name),property_images(storage_path,is_cover,display_order)").eq("landlord_id", user.id).order("created_at", desc=True).execute().data or []
+    rows = get_supabase().table("properties").select("*,locations(county,town,estate),property_categories(name),property_images(id,storage_path,is_cover,display_order)").eq("landlord_id", user.id).order("created_at", desc=True).execute().data or []
     return with_image_urls(rows)
 
 def save_image(property_id: str, user, data: bytes):

@@ -104,9 +104,12 @@ export default function EditProperty() {
     try {
       if (action === "cover") await authed(`/properties/${id}/images/${imageId}/cover`, "PATCH");
       else await authed(`/properties/${id}/images/${imageId}`, "DELETE");
-      setStatus(action === "cover" ? "Cover photo updated." : "Photo removed.");
       await load();
-    } catch (err) { setStatus(explain(err)); }
+      setStatus(action === "cover" ? "Cover photo updated." : "Photo removed.");
+    } catch (err) {
+      setStatus(explain(err));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     finally { setBusy(false); }
   }
 
