@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { signInWith } from "@/lib/signin";
 import { authed, ksh, day } from "@/lib/authed";
 
 const STATUS: Record<string, string> = { paid: "Paid", partial: "Partly paid", due: "Due", overdue: "Overdue", left: "Moved out", awaiting_fee: "Waiting for landlord to activate" };
@@ -30,11 +31,14 @@ export default function TenantPage() {
   async function authenticate(e: React.FormEvent) {
     e.preventDefault(); setNote("");
     if (!supabase) return;
-    const { data, error } = signUp
-      ? await supabase.auth.signUp({ email: f.email, password: f.password, options: { data: { full_name: f.name.trim(), phone: f.phone.trim(), requested_role: "tenant" } } })
-      : await supabase.auth.signInWithPassword({ email: f.email, password: f.password });
-    if (error) return setNote(error.message);
-    if (!data.session) { setSignUp(false); return setNote("Check your email to confirm your account, then sign in."); }
+    if (signUp) {
+      const { data, error } = await supabase.auth.signUp({ email: f.email, password: f.password, options: { data: { full_name: f.name.trim(), phone: f.phone.trim(), requested_role: "tenant" } } });
+      if (error) return setNote(error.message);
+      if (!data.session) { setSignUp(false); return setNote("Check your email to confirm your account, then sign in."); }
+    } else {
+      const { error } = await signInWith(f.email, f.password);
+      if (error) return setNote(error);
+    }
     setSignedIn(true); load();
   }
 
@@ -56,7 +60,7 @@ export default function TenantPage() {
 
     {signedIn === false && <form className="card" style={box} onSubmit={authenticate}>
       {signUp && <>{field("name", "Full name")}{field("phone", "Phone number", "tel")}</>}
-      {field("email", "Email", "email")}{field("password", "Password", "password")}
+      {field("email", signUp ? "Email" : "Email or phone number", signUp ? "email" : "text")}{field("password", "Password", "password")}
       <button className="btn">{signUp ? "Create account" : "Sign in"}</button>
       <button type="button" className="btn secondary" onClick={() => setSignUp(!signUp)}>{signUp ? "I already have an account" : "Create a tenant account"}</button>
     </form>}

@@ -3,15 +3,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { signInWith } from "@/lib/signin";
 
 const DASHBOARDS = {
-  admin: { label: "Admin dashboard", href: "/admin/dashboard" },
   landlord: { label: "Landlord dashboard", href: "/landlord/dashboard" },
   tenant: { label: "Tenant dashboard", href: "/tenant" },
 };
 
 // One sign-in for everyone. The account's role decides where it goes;
-// an admin can open all three dashboards.
+// an admin account chooses between the landlord and tenant dashboards.
 export default function SignIn() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -40,10 +40,10 @@ export default function SignIn() {
     e.preventDefault();
     if (!supabase) return;
     setBusy(true); setNote("");
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) { setNote(error.message); return setBusy(false); }
+    const { userId, error } = await signInWith(email, password);
+    if (!userId) { setNote(error || "Could not sign in"); return setBusy(false); }
     setPassword("");
-    await route(data.user.id);
+    await route(userId);
   }
 
   async function signOut() { await supabase?.auth.signOut(); setIsAdmin(false); setNote(""); }
@@ -55,7 +55,7 @@ export default function SignIn() {
       {Object.values(DASHBOARDS).map(d => <Link key={d.href} className="btn" href={d.href}>{d.label}</Link>)}
       <button type="button" className="btn secondary" onClick={signOut}>Sign out</button>
     </div> : <form className="card" style={{ padding: 24, display: "grid", gap: 14 }} onSubmit={signIn}>
-      <div><label htmlFor="email">Email</label><input id="email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></div>
+      <div><label htmlFor="email">Email or phone number</label><input id="email" type="text" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></div>
       <div><label htmlFor="password">Password</label><input id="password" type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></div>
       <button className="btn" disabled={busy}>{busy ? "Please wait…" : "Sign in"}</button>
     </form>}

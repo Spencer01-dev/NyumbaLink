@@ -17,6 +17,7 @@ class TenantCreate(BaseModel):
     house_number: Optional[str] = Field(default=None, max_length=30)
     name: str = Field(min_length=2, max_length=150)
     phone: str = Field(min_length=7, max_length=20)
+    email: Optional[str] = Field(default=None, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     property_id: Optional[UUID] = None
     monthly_rent: float = Field(gt=0)
     rent_due_day: int = Field(default=1, ge=1, le=28)
@@ -124,7 +125,7 @@ def list_tenants(user=Depends(current_user)):
         mine = [h for h in history if h["tenant_id"] == t["id"]]
         paid = round(sum(float(h["amount"]) for h in mine if h["period"] == period), 2)
         result.append({
-            "id": t["id"], "name": t["name"], "phone": t["phone"], "property_id": t.get("property_id"),
+            "id": t["id"], "name": t["name"], "phone": t["phone"], "email": t.get("email"), "property_id": t.get("property_id"),
             "property_title": titles.get(t.get("property_id")), "monthly_rent": float(t["monthly_rent"]),
             "rent_due_day": t["rent_due_day"], "move_in_date": t.get("move_in_date"), "status": t["status"],
             "claims": [c for c in claims if c["tenant_id"] == t["id"]],

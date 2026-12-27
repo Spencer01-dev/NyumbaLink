@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { signInWith } from "@/lib/signin";
 
 export default function LandlordAccount() {
  const router=useRouter();
@@ -16,9 +17,9 @@ export default function LandlordAccount() {
   if(!supabase){setStatus("Configure Supabase URL and anon key in frontend/.env.local first.");return;}
   setBusy(true);setStatus("");
   if(mode==="signin"){
-   const {error}=await supabase.auth.signInWithPassword({email,password});
+   const {error}=await signInWith(email,password);
    setBusy(false);
-   if(error){setStatus(error.message);return;}
+   if(error){setStatus(error);return;}
    router.push("/landlord/dashboard");
    return;
   }
@@ -48,7 +49,7 @@ export default function LandlordAccount() {
     <div><label htmlFor="name">Full name</label><input id="name" required value={name} onChange={e=>setName(e.target.value)}/></div>
     <div><label htmlFor="business">Business name</label><input id="business" required maxLength={180} value={business} onChange={e=>setBusiness(e.target.value)}/></div>
    </>}
-   <div><label htmlFor="email">Email</label><input id="email" required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></div>
+   <div><label htmlFor="email">{mode==="signin"?"Email or phone number":"Email"}</label><input id="email" required type={mode==="signin"?"text":"email"} autoComplete={mode==="signin"?"username":"email"} value={email} onChange={e=>setEmail(e.target.value)}/></div>
    {mode==="signup"&&<div><label htmlFor="phone">Phone number</label><input id="phone" required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+254..."/></div>}
    <div><label htmlFor="password">Password</label><input id="password" required minLength={mode==="signup"?8:undefined} type="password" autoComplete={mode==="signin"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)}/></div>
    <button className="btn" disabled={busy}>{busy?"Please wait…":mode==="signin"?"Sign in":"Create account"}</button>

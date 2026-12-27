@@ -5,13 +5,13 @@ import { authed, day, ksh } from "@/lib/authed";
 
 export type TenantPayment = { id: string; amount: number; method: string; period: string; reference?: string; paid_at: string };
 export type Tenant = {
-  id: string; name: string; phone: string; property_id?: string | null; property_title?: string | null;
+  id: string; name: string; phone: string; email?: string | null; property_id?: string | null; property_title?: string | null;
   monthly_rent: number; rent_due_day: number; move_in_date?: string | null; status: string;
   fee_paid: boolean; house_number?: string | null; join_code: string; has_account: boolean; period: string; paid_this_period: number; period_status: string; history: TenantPayment[]; claims: { id: string; amount: number; method: string; period: string; reference?: string }[];
 };
 type Property = { id: string; title: string };
 
-const BLANK = { name: "", phone: "", property_id: "", house_number: "", monthly_rent: "", rent_due_day: "1", move_in_date: "" };
+const BLANK = { name: "", phone: "", email: "", property_id: "", house_number: "", monthly_rent: "", rent_due_day: "1", move_in_date: "" };
 const METHODS = ["cash", "mpesa", "bank", "other"];
 
 export default function TenantsPanel({ tenants, properties, reload, notify }: {
@@ -33,7 +33,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
     setBusy("add");
     try {
       await authed("/landlord/tenants", "POST", {
-        name: form.name.trim(), phone: form.phone.trim(), property_id: form.property_id || null, house_number: form.house_number.trim() || null,
+        name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim() || null, property_id: form.property_id || null, house_number: form.house_number.trim() || null,
         monthly_rent: Number(form.monthly_rent), rent_due_day: Number(form.rent_due_day),
         move_in_date: form.move_in_date || null,
       });
@@ -112,6 +112,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
     {adding && <form className="card" onSubmit={addTenant} style={{ padding: 18, marginBottom: 16, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
       <div><label htmlFor="t-name">Tenant name</label><input id="t-name" required minLength={2} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
       <div><label htmlFor="t-phone">Tenant phone</label><input id="t-phone" required placeholder="0712345678" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></div>
+      <div><label htmlFor="t-email">Tenant email</label><input id="t-email" type="email" required maxLength={255} placeholder="name@example.com" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
       <div><label htmlFor="t-prop">House</label>
         <select id="t-prop" value={form.property_id} onChange={e => setForm({ ...form, property_id: e.target.value })}>
           <option value="">Not linked</option>
@@ -130,7 +131,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
       <thead><tr><th>Tenant</th><th>House</th><th>Rent</th><th>This month</th><th>Paid</th></tr></thead>
       <tbody>{tenants.map(t => <tr key={t.id} onClick={() => { setOpenId(t.id === openId ? null : t.id); setPay({ amount: "", method: "cash", reference: "", period: "" }); }}
         style={{ cursor: "pointer", background: t.id === openId ? "#f0f7f4" : undefined }}>
-        <td><b>{t.name}</b><small className="muted">{t.phone}</small></td>
+        <td><b>{t.name}</b><small className="muted">{t.phone}</small>{t.email && <small className="muted">{t.email}</small>}</td>
         <td>{t.property_title || <span className="muted">—</span>}{t.house_number && <small className="muted">House {t.house_number}</small>}</td>
         <td>{ksh(t.monthly_rent)}<small className="muted">due day {t.rent_due_day}</small></td>
         <td><Badge status={t.period_status} />{t.claims?.length > 0 && <small>Payment to confirm</small>}</td>
@@ -142,7 +143,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
 
     {selected && <div className="card" style={{ padding: 20, marginTop: 16 }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center" }}>
-        <div><h3 style={{ margin: 0 }}>{selected.name}</h3><span className="muted small">{selected.phone} · {selected.property_title || "House not linked"}</span></div>
+        <div><h3 style={{ margin: 0 }}>{selected.name}</h3><span className="muted small">{selected.phone} · {selected.email ? `${selected.email} · ` : ""}{selected.property_title || "House not linked"}</span></div>
         <Badge status={selected.period_status} />
       </div>
       <p className="small" style={{ marginTop: 12 }}>
