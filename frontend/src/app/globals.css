@@ -90,3 +90,6 @@ td small { display:block; }
 .dist { display:flex; gap:4px; align-items:center; color:#2563eb; font-size:13px; margin-top:6px; }
 .mapcol .map { position:sticky; top:16px; height:calc(100vh - 340px); min-height:380px; }
 @media (max-width:860px) { .mapcol .map { position:static; height:300px; min-height:0; } }
+
+.locbox { border:1px solid #cfe8dc; background:#f3faf6; border-radius:12px; padding:14px; display:grid; gap:8px; }
+.warn { background:#fff3e0; color:#8a4b00; border-radius:8px; padding:9px 11px; font-size:13px; margin:12px 0 0; }

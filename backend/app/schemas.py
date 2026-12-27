@@ -12,8 +12,12 @@ class PropertyCreate(BaseModel):
     bedrooms: int = Field(default=0, ge=0, le=30)
     bathrooms: int = Field(default=1, ge=0, le=30)
     address_description: Optional[str] = None
-    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
-    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+class LocationUpdate(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
     furnished: bool = False
     parking_available: bool = False
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Building2, CheckCircle2, LayoutDashboard, MessageSquare, Wallet } from "lucide-react";
 import DashboardShell, { Badge, Stat } from "@/components/DashboardShell";
 import { authed, day, ksh } from "@/lib/authed";
+import { captureHere } from "@/lib/geo";
 
 const NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -27,6 +28,19 @@ export default function LandlordDashboard() {
     }
   }
   useEffect(() => { load(); }, []);
+
+  async function setHere(id: string) {
+    setBusy(id); setNotice("");
+    try {
+      const here = await captureHere();
+      await authed(`/properties/${id}/location`, "PATCH", { latitude: here.lat, longitude: here.lng });
+      await load();
+      setNotice(here.accuracy > 50
+        ? `Location saved, but GPS accuracy is about ${Math.round(here.accuracy)} m. Stand outside near the house and tap again for a better pin.`
+        : "Exact location saved.");
+    } catch (e) { setNotice(e instanceof Error ? e.message : "Could not save the location"); }
+    finally { setBusy(""); }
+  }
 
   async function submit(id: string) {
     setBusy(id);
@@ -69,6 +83,12 @@ export default function LandlordDashboard() {
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{p.title}</b><Badge status={p.status} /></div>
               <p className="muted small">{p.locations?.estate}, {p.locations?.town} · {p.property_code}</p>
               <b>{ksh(p.monthly_rent)}</b> <span className="muted small">per month</span>
+              {p.latitude == null
+                ? <div className="warn" style={{ marginTop: 12 }}>No exact location yet, so tenants cannot be guided to this house. Visit it and tap below.</div>
+                : <div className="muted small" style={{ marginTop: 10 }}>Exact location set</div>}
+              <button className="btn secondary" style={{ width: "100%", marginTop: 8 }} disabled={busy === p.id} onClick={() => setHere(p.id)}>
+                {p.latitude == null ? "Use my exact location here" : "Update exact location"}
+              </button>
               {["draft", "rejected"].includes(p.status) && <button className="btn" style={{ width: "100%", marginTop: 12 }} disabled={busy === p.id} onClick={() => submit(p.id)}>Submit for review</button>}
             </div>
           </article>;

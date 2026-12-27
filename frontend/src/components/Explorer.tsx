@@ -45,7 +45,7 @@ export default function Explorer({ properties, categories, initial }: {
   // Road route from the visitor's location to the selected listing.
   useEffect(() => {
     setRoute(null);
-    if (!user || !selectedPoint) { setRouting(false); return; }
+    if (!user || !selectedPoint || selectedPoint.approx) { setRouting(false); return; }
     let gone = false;
     setRouting(true);
     drivingRoute(user, selectedPoint.pos)
@@ -65,7 +65,10 @@ export default function Explorer({ properties, categories, initial }: {
   }
 
   const toggleKind = (k: PoiKind) => setKinds(kinds.includes(k) ? kinds.filter(x => x !== k) : [...kinds, k]);
-  const distanceTo = (p: any) => (user ? distanceKm(user, pointFor(p).pos) : undefined);
+  const distanceTo = (p: any) => {
+    const point = pointFor(p);
+    return user && !point.approx ? distanceKm(user, point.pos) : undefined;
+  };
 
   return <div className="explore">
     <div className="mapcol">
@@ -79,19 +82,20 @@ export default function Explorer({ properties, categories, initial }: {
         <div>
           <b>{selected.title}</b>
           <div className="muted small">KSh {Number(selected.monthly_rent).toLocaleString("en-KE")} per month · {selected.locations?.estate || selected.locations?.town}</div>
-          {selectedPoint.approx && <div className="muted small">Approximate location. The landlord has not pinned the exact spot.</div>}
         </div>
-        <div className="selactions">
-          {!user && <button type="button" className="btn" onClick={locate} disabled={locating}>{locating ? "Finding you…" : "Get directions from me"}</button>}
-          {user && routing && <span className="muted small">Finding the route…</span>}
-          {user && route && <b className="small">
-            {route.km.toFixed(1)} km{route.minutes != null ? ` · about ${Math.max(1, Math.round(route.minutes))} min by car` : ""}
-            {route.straight ? " (straight line; road route unavailable)" : ""}
-          </b>}
-          <a className="btn secondary mini" href={mapsLink(selectedPoint.pos, user, "walking")} target="_blank" rel="noreferrer">Walk there</a>
-          <a className="btn secondary mini" href={mapsLink(selectedPoint.pos, user, "driving")} target="_blank" rel="noreferrer">Drive there</a>
-          <Link className="btn mini" href={`/properties/${selected.id}`}>Details</Link>
-        </div>
+        {selectedPoint.approx
+          ? <p className="warn">The landlord has not set this house's exact spot yet, so directions are not available. Contact the landlord or view the details.</p>
+          : <div className="selactions">
+              {!user && <button type="button" className="btn" onClick={locate} disabled={locating}>{locating ? "Finding you…" : "Get directions from me"}</button>}
+              {user && routing && <span className="muted small">Finding the route…</span>}
+              {user && route && <b className="small">
+                {route.km.toFixed(1)} km{route.minutes != null ? ` · about ${Math.max(1, Math.round(route.minutes))} min by car` : ""}
+                {route.straight ? " (straight line; road route unavailable)" : ""}
+              </b>}
+              <a className="btn secondary mini" href={mapsLink(selectedPoint.pos, user, "walking")} target="_blank" rel="noreferrer">Walk there</a>
+              <a className="btn secondary mini" href={mapsLink(selectedPoint.pos, user, "driving")} target="_blank" rel="noreferrer">Drive there</a>
+            </div>}
+        <div className="selactions"><Link className="btn mini" href={`/properties/${selected.id}`}>Details</Link></div>
       </section>}
     </div>
 
@@ -116,7 +120,7 @@ export default function Explorer({ properties, categories, initial }: {
       </div>
       <div className="grid">
         {shown.map(p => <PropertyCard key={p.id} property={p} selected={p.id === selectedId}
-          onPick={() => setSelectedId(p.id)} distanceKm={distanceTo(p)} />)}
+          onPick={() => setSelectedId(p.id)} distanceKm={distanceTo(p)} approx={pointFor(p).approx} />)}
       </div>
       {!shown.length && <p className="card" style={{ padding: 25 }}>No matching published properties.</p>}
     </div>

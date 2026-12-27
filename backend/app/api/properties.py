@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from app.core.db import get_supabase
 from app.core.auth import current_user, require_role
-from app.schemas import PropertyCreate
+from app.schemas import PropertyCreate, LocationUpdate
 
 router = APIRouter(prefix="/properties", tags=["Properties"])
 
@@ -121,3 +121,12 @@ async def upload_image(property_id: UUID, request: Request, user=Depends(current
         data.extend(chunk)
         if len(data) > MAX_IMAGE_BYTES: raise HTTPException(413, "Each photo must be 5 MB or smaller")
     return await run_in_threadpool(save_image, str(property_id), user, bytes(data))
+
+@router.patch("/{property_id}/location")
+def set_location(property_id: UUID, payload: LocationUpdate, user=Depends(current_user)):
+    require_role(user, {"landlord"})
+    result = get_supabase().table("properties").update({
+        "latitude": payload.latitude, "longitude": payload.longitude
+    }).eq("id", str(property_id)).eq("landlord_id", user.id).execute()
+    if not result.data: raise HTTPException(404, "Property not found")
+    return result.data[0]

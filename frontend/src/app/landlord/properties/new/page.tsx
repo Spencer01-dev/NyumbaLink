@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { captureHere } from "@/lib/geo";
 
 const EMPTY = { title: "", description: "", monthly_rent: "", deposit_amount: "", bedrooms: "0", bathrooms: "1", location_id: "", category_id: "", latitude: "", longitude: "" };
 
@@ -10,6 +11,7 @@ export default function NewProperty() {
  const [locations,setLocations]=useState<{id:string;town:string;estate:string|null;county:string}[]>([]);
  const [categories,setCategories]=useState<{id:string;name:string}[]>([]);
  const [photos,setPhotos]=useState<File[]>([]);
+ const [locating,setLocating]=useState(false); const [accuracy,setAccuracy]=useState<number|null>(null);
 
  useEffect(()=>{(async()=>{
   if(!supabase)return;
@@ -28,18 +30,21 @@ export default function NewProperty() {
  }
  function change(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>){setForm({...form,[e.target.name]:e.target.value});}
 
- function useMyLocation(){
-  if(!navigator.geolocation){setStatus("This browser cannot share its location. Type the coordinates instead.");return;}
-  navigator.geolocation.getCurrentPosition(
-   pos=>{setForm(f=>({...f,latitude:pos.coords.latitude.toFixed(6),longitude:pos.coords.longitude.toFixed(6)}));setStatus("");},
-   ()=>setStatus("Location was not shared. Allow location access, or type the coordinates."),
-   {enableHighAccuracy:true,timeout:15000});
+ async function useMyLocation(){
+  setLocating(true);setStatus("");
+  try{
+   const here=await captureHere();
+   setForm(f=>({...f,latitude:here.lat.toFixed(6),longitude:here.lng.toFixed(6)}));
+   setAccuracy(here.accuracy);
+   if(here.accuracy>50)setStatus(`Location saved, but GPS accuracy is about ${Math.round(here.accuracy)} m. Stand outside near the house and tap again for a better pin.`);
+  }catch(e){setStatus(e instanceof Error?e.message:"Could not get location");}
+  finally{setLocating(false);}
  }
 
  async function submit(e:React.FormEvent) {
   e.preventDefault();
   if(!supabase){setStatus("Configure Supabase first.");return;}
-  if(!!form.latitude!==!!form.longitude){setStatus("Enter both latitude and longitude, or leave both empty.");return;}
+  if(!form.latitude||!form.longitude){setStatus("Set the exact location first: stand at the house and tap \"Use my exact location\".");return;}
   const {data}=await supabase.auth.getSession(); const token=data.session?.access_token;
   if(!token){setStatus("Please sign in first.");return;}
   const formElement=e.target as HTMLFormElement;
@@ -78,13 +83,17 @@ export default function NewProperty() {
    </div>
    <div><label htmlFor="location_id">Location</label><select id="location_id" name="location_id" required value={form.location_id} onChange={change}><option value="">Choose a location</option>{locations.map(l=><option key={l.id} value={l.id}>{[...new Set([l.estate,l.town,l.county].filter(Boolean))].join(", ")}</option>)}</select></div>
    <div><label htmlFor="category_id">Property type</label><select id="category_id" name="category_id" required value={form.category_id} onChange={change}><option value="">Choose a property type</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-   <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-    <div><label htmlFor="latitude">Latitude (optional)</label><input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" placeholder="e.g. 0.0712" value={form.latitude} onChange={change}/></div>
-    <div><label htmlFor="longitude">Longitude (optional)</label><input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" placeholder="e.g. 37.6512" value={form.longitude} onChange={change}/></div>
-   </div>
-   <div>
-    <button type="button" className="btn secondary" onClick={useMyLocation}>Use my current location</button>
-    <p className="muted small">Stand at the property and tap the button, or copy the coordinates from Google Maps (right-click the spot). Tenants see an exact pin and get directions when these are set.</p>
+   <div className="locbox">
+    <b>Exact location of the house (required)</b>
+    <p className="muted small">Go to the vacant house, stand inside or right outside it, then tap the button. Tenants are guided to this exact spot, so do this while you are there.</p>
+    <button type="button" className="btn" onClick={useMyLocation} disabled={locating}>{locating?"Finding your position…":form.latitude?"Update my exact location":"Use my exact location"}</button>
+    {form.latitude&&<p className="small">Saved: {form.latitude}, {form.longitude}{accuracy!=null&&` · GPS accuracy about ${Math.round(accuracy)} m`}</p>}
+    <details className="small muted"><summary>Or type the coordinates</summary>
+     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginTop:8}}>
+      <div><label htmlFor="latitude">Latitude</label><input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" placeholder="e.g. 0.0712" value={form.latitude} onChange={change}/></div>
+      <div><label htmlFor="longitude">Longitude</label><input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" placeholder="e.g. 37.6512" value={form.longitude} onChange={change}/></div>
+     </div>
+    </details>
    </div>
    <div><label htmlFor="photos">Photos (up to 8, JPG, PNG or WebP, 5 MB each)</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={choose}/>{photos.length>0&&<p className="muted">{photos.length} selected. The first one is the cover photo.</p>}</div>
    <button className="btn" disabled={busy}>{busy?"Please wait…":"Save property draft"}</button>{status&&<p role="status" className="muted">{status}</p>}

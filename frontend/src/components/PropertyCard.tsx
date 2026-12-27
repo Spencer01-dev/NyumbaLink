@@ -10,8 +10,8 @@ export function ago(date?: string | null) {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-export default function PropertyCard({ property: p, selected = false, onPick, distanceKm }: {
-  property: any; selected?: boolean; onPick?: () => void; distanceKm?: number;
+export default function PropertyCard({ property: p, selected = false, onPick, distanceKm, approx = false }: {
+  property: any; selected?: boolean; onPick?: () => void; distanceKm?: number; approx?: boolean;
 }) {
   const cover = p.property_images?.find((x: any) => x.is_cover) || p.property_images?.[0];
   const place = [p.locations?.estate, p.locations?.town, p.locations?.county].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
@@ -26,6 +26,7 @@ export default function PropertyCard({ property: p, selected = false, onPick, di
       <div style={{ color: "#087f5b" }}>{p.title}</div>
       <b className="small">{place}</b>
       {distanceKm != null && <div className="dist"><Navigation size={14} />{distanceKm.toFixed(1)} km away</div>}
+      {approx && <div className="dist muted"><Navigation size={14} />Exact spot not set yet</div>}
     </div>
   </>;
 
