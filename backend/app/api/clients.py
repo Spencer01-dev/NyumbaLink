@@ -1,4 +1,5 @@
 import re
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 from app.api.tenants import current_period
@@ -96,7 +97,15 @@ def save_house(payload: ClientHouse, user=Depends(current_user)):
     prop = db.table("properties").select("monthly_rent").eq("id", str(payload.property_id)).eq(
         "landlord_id", user.id).maybe_single().execute()
     if not prop or not prop.data: raise HTTPException(400, "Choose one of your own properties")
+    old = db.table("landlord_clients").select("*").eq("landlord_id", user.id).eq("tenant_key", key).limit(1).execute().data
+    old = old[0] if old else {}
+    lives_here = bool(payload.house_number.strip()) or payload.paid
+    now = datetime.now(timezone.utc).isoformat()
+    since, left = old.get("tenant_since"), None
+    if lives_here: since = since or now
+    elif since: left = old.get("left_at") or now  # past months stay owed
     db.table("landlord_clients").upsert({
+        "tenant_since": since, "left_at": left,
         "landlord_id": user.id, "tenant_key": key, "property_id": str(payload.property_id),
         "house_number": payload.house_number.strip(),
         "paid_period": current_period() if payload.paid else None,

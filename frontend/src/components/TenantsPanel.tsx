@@ -7,7 +7,7 @@ export type TenantPayment = { id: string; amount: number; method: string; period
 export type Tenant = {
   id: string; name: string; phone: string; property_id?: string | null; property_title?: string | null;
   monthly_rent: number; rent_due_day: number; move_in_date?: string | null; status: string;
-  fee_paid: boolean; house_number?: string | null; join_code: string; has_account: boolean; period: string; paid_this_period: number; period_status: string; history: TenantPayment[];
+  fee_paid: boolean; house_number?: string | null; join_code: string; has_account: boolean; period: string; paid_this_period: number; period_status: string; history: TenantPayment[]; claims: { id: string; amount: number; method: string; period: string; reference?: string }[];
 };
 type Property = { id: string; title: string };
 
@@ -20,28 +20,8 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState(BLANK);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [pendingId, setPendingId] = useState<string | null>(null);
-  const [polls, setPolls] = useState(0);
   const [busy, setBusy] = useState("");
   const [pay, setPay] = useState({ amount: "", method: "cash", reference: "", period: "" });
-
-  // After adding a tenant, keep refreshing until the activation fee is paid (up to about 3 minutes).
-  useEffect(() => {
-    if (!pendingId) return;
-    const t = tenants.find(x => x.id === pendingId);
-    if (t && t.status !== "awaiting_fee") {
-      notify(`${t.name} is active. The activation fee was received.`);
-      setPendingId(null);
-      return;
-    }
-    if (polls >= 45) {
-      setPendingId(null);
-      notify("Still waiting for the M-Pesa payment. Use Resend fee prompt if you did not receive it.");
-      return;
-    }
-    const timer = setTimeout(async () => { await reload(); setPolls(p => p + 1); }, 4000);
-    return () => clearTimeout(timer);
-  }, [pendingId, tenants, polls]);
 
   const selected = tenants.find(t => t.id === openId) || null;
   const active = tenants.filter(t => t.status === "active");
@@ -52,37 +32,19 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
     e.preventDefault();
     setBusy("add");
     try {
-      const res = await authed<any>("/landlord/tenants", "POST", {
+      await authed("/landlord/tenants", "POST", {
         name: form.name.trim(), phone: form.phone.trim(), property_id: form.property_id || null, house_number: form.house_number.trim() || null,
         monthly_rent: Number(form.monthly_rent), rent_due_day: Number(form.rent_due_day),
         move_in_date: form.move_in_date || null,
       });
       setForm(BLANK); setAdding(false);
-      setPendingId(res.tenant_id); setPolls(0);
       await reload();
-      notify(`An M-Pesa prompt for ${ksh(res.fee)} was sent to your phone. Approve it to activate this tenant.`);
+      notify("Tenant saved. The fee is shown under Commissions.");
     } catch (err) { notify(err instanceof Error ? err.message : "Could not add tenant"); }
     finally { setBusy(""); }
   }
 
-  async function resendFee(t: Tenant) {
-    setBusy(t.id);
-    try {
-      await authed(`/landlord/tenants/${t.id}/fee/retry`, "POST");
-      setPendingId(t.id); setPolls(0);
-      notify("A new M-Pesa prompt was sent to your phone.");
-    } catch (err) { notify(err instanceof Error ? err.message : "Could not resend the prompt"); }
-    finally { setBusy(""); }
-  }
 
-  async function payFee(t: Tenant) {
-    setBusy(t.id);
-    try {
-      await authed(`/landlord/tenants/${t.id}/fee/retry`, "POST");
-      notify("Approve the M-Pesa prompt on your phone, then refresh this page.");
-    } catch (err) { notify(err instanceof Error ? err.message : "Could not send the prompt"); }
-    finally { setBusy(""); }
-  }
 
   async function saveDetails(e: React.FormEvent<HTMLFormElement>, t: Tenant) {
     e.preventDefault();
@@ -135,12 +97,17 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
     finally { setBusy(""); }
   }
 
+  async function decide(id: string, decision: "confirmed" | "rejected") {
+    try { await authed(`/landlord/tenants/claims/${id}/${decision}`, "POST"); await reload(); notify(decision === "confirmed" ? "Payment confirmed." : "Payment rejected."); }
+    catch (err) { notify(err instanceof Error ? err.message : "Could not save"); }
+  }
+
   return <section>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <h2 className="section-title" style={{ margin: 0 }}>Tenants</h2>
       <button className="btn" onClick={() => setAdding(a => !a)}>{adding ? "Close" : "+ Add tenant"}</button>
     </div>
-    <p className="muted small">Each tenant costs {ksh(100)} every month, paid by M-Pesa from your phone. Rent outstanding this month: <b>{ksh(outstanding)}</b></p>
+    <p className="muted small">Rent outstanding this month: <b>{ksh(outstanding)}</b></p>
 
     {adding && <form className="card" onSubmit={addTenant} style={{ padding: 18, marginBottom: 16, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
       <div><label htmlFor="t-name">Tenant name</label><input id="t-name" required minLength={2} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
@@ -155,8 +122,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
       <div><label htmlFor="t-due">Rent due on day of month</label><input id="t-due" type="number" min={1} max={28} required value={form.rent_due_day} onChange={e => setForm({ ...form, rent_due_day: e.target.value })} /></div>
       <div><label htmlFor="t-move">Move-in date</label><input id="t-move" type="date" value={form.move_in_date} onChange={e => setForm({ ...form, move_in_date: e.target.value })} /></div>
       <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <span className="muted small">You will get an M-Pesa prompt for {ksh(100)}. The tenant is activated once it is paid.</span>
-        <button className="btn" disabled={busy === "add"}>{busy === "add" ? "Sending prompt…" : `Pay ${ksh(100)} and add tenant`}</button>
+        <button className="btn" disabled={busy === "add"}>{busy === "add" ? "Saving…" : "Save"}</button>
       </div>
     </form>}
 
@@ -167,7 +133,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
         <td><b>{t.name}</b><small className="muted">{t.phone}</small></td>
         <td>{t.property_title || <span className="muted">—</span>}{t.house_number && <small className="muted">House {t.house_number}</small>}</td>
         <td>{ksh(t.monthly_rent)}<small className="muted">due day {t.rent_due_day}</small></td>
-        <td><Badge status={t.period_status} /></td>
+        <td><Badge status={t.period_status} />{t.claims?.length > 0 && <small>Payment to confirm</small>}</td>
         <td>{ksh(t.paid_this_period)}</td>
       </tr>)}
         {!tenants.length && <tr><td colSpan={5} className="muted">No tenants yet. Add your current tenants to track their rent.</td></tr>}
@@ -190,15 +156,10 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
         <button className="btn secondary">Save details</button>
       </form>
 
-      {selected.status === "awaiting_fee" && <div className="warn" style={{ marginBottom: 12 }}>
-        <p style={{ margin: "0 0 8px" }}>This tenant is not active yet. Approve the {ksh(100)} M-Pesa prompt on your phone.</p>
-        <button className="btn secondary" disabled={busy === selected.id} onClick={() => resendFee(selected)}>Resend fee prompt</button>
-      </div>}
-
-      {selected.status === "active" && !selected.fee_paid && <div className="warn" style={{ marginBottom: 12 }}>
-        <p style={{ margin: "0 0 8px" }}>This month's {ksh(100)} fee is due. Pay it to request or record rent.</p>
-        <button className="btn" disabled={busy === selected.id} onClick={() => payFee(selected)}>Pay {ksh(100)}</button>
-      </div>}
+      {(selected.claims || []).map(c => <div className="warn" key={c.id} style={{ marginBottom: 12 }}>
+        <p style={{ margin: "0 0 8px" }}>{selected.name} says they paid {ksh(c.amount)} for {c.period} by {c.method}{c.reference ? ` (${c.reference})` : ""}.</p>
+        <button className="btn" onClick={() => decide(c.id, "confirmed")}>Confirm</button> <button className="btn secondary" onClick={() => decide(c.id, "rejected")}>Reject</button>
+      </div>)}
 
       {selected.has_account
         ? <p className="muted small">This tenant has their own account.</p>

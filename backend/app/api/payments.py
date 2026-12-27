@@ -90,18 +90,7 @@ def _record_rental(db, payment, now):
             "id", inquiry["property_id"]).eq("status", "published").execute()
     db.table("inquiries").update({"status": "rented", "landlord_confirmed": True, "rented_at": now}).eq(
         "id", inquiry["id"]).execute()
-    rule = db.table("commission_rules").select("rate_percent").eq("landlord_id", landlord_id).eq(
-        "agreement_status", "active").is_("effective_until", "null").order(
-        "effective_from", desc=True).limit(1).execute().data
-    if not rule:
-        db.table("payments").update({"status": "paid_no_agreement"}).eq("id", payment["id"]).execute()
-        return
-    rate = float(rule[0]["rate_percent"])
-    db.table("commissions").insert({
-        "inquiry_id": inquiry["id"], "landlord_id": landlord_id,
-        "rental_amount": payment["amount"], "agreed_rate": rate,
-        "commission_amount": round(float(payment["amount"]) * rate / 100, 2), "status": "pending",
-    }).execute()
+    # The NyumbaLink fee is the flat first-month charge in tenants.billing_for.
 
 def _mark_paid(db, payment, result):
     now = datetime.now(timezone.utc).isoformat()
@@ -115,7 +104,12 @@ def _mark_paid(db, payment, result):
         "mpesa_receipt": result.get("mpesa_receipt") or result.get("provider_reference"),
     }).eq("id", payment["id"]).eq("status", "pending").execute().data
     if not claimed: return
-    if payment["purpose"] == "commission":
+    if payment["purpose"] == "rent_monthly" and payment.get("tenant_id"):
+        tenant = db.table("tenants").select("landlord_id").eq("id", payment["tenant_id"]).single().execute().data
+        db.table("tenant_payments").insert({"tenant_id": payment["tenant_id"], "landlord_id": tenant["landlord_id"],
+            "period": payment["period"], "amount": payment["amount"], "method": "mpesa_site",
+            "reference": result.get("mpesa_receipt"), "paid_at": now}).execute()
+    elif payment["purpose"] == "commission":
         db.table("commissions").update({"status": "paid", "paid_at": now}).eq("id", payment["commission_id"]).execute()
     else:
         _record_rental(db, payment, now)

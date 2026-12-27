@@ -22,6 +22,9 @@ export default function ClientsPanel({ clients, properties, reload, notify }: {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, { property_id?: string; house_number?: string; paid?: boolean }>>({});
+  const draft = (c: Client) => ({ property_id: c.property_id, house_number: c.house_number, paid: c.paid_amount != null, ...drafts[c.key] });
+  const edit = (key: string, change: { property_id?: string; house_number?: string; paid?: boolean }) => setDrafts(d => ({ ...d, [key]: { ...d[key], ...change } }));
 
   const visible = useMemo(() => clients.filter(c => {
     if (filter === "rented" && !c.rented) return false;
@@ -38,13 +41,13 @@ export default function ClientsPanel({ clients, properties, reload, notify }: {
     setNotes(c.notes || "");
   }
 
-  async function saveHouse(c: Client, change: { property_id?: string; house_number?: string; paid?: boolean }) {
+  async function saveHouse(c: Client) {
     setBusy(c.key);
     try {
-      await authed("/landlord/clients/house", "PUT", {
-        tenant_phone: c.phone, property_id: c.property_id, house_number: c.house_number, paid: c.paid_amount != null, ...change,
-      });
-      await reload(); notify("Saved.");
+      await authed("/landlord/clients/house", "PUT", { tenant_phone: c.phone, ...draft(c) });
+      await reload();
+      setDrafts(({ [c.key]: _, ...rest }) => rest);
+      notify("Saved.");
     } catch (e) { notify(e instanceof Error ? e.message : "Could not save"); }
     finally { setBusy(""); }
   }
@@ -82,26 +85,27 @@ export default function ClientsPanel({ clients, properties, reload, notify }: {
     </div>
 
     <div className="card scroll"><table>
-      <thead><tr><th>Client</th><th>Plot and house number</th><th>Status</th><th>Rent this month</th><th>Last contact</th></tr></thead>
+      <thead><tr><th>Client</th><th>Plot and house number</th><th>Status</th><th>Rent this month</th><th>Last contact</th><th>Changes</th></tr></thead>
       <tbody>{visible.map(c => <tr key={c.key} onClick={() => open(c)} style={{ cursor: "pointer", background: c.key === openKey ? "#f0f7f4" : undefined }}>
         <td><b>{c.name}</b><small className="muted">{c.phone}</small></td>
         <td onClick={e => e.stopPropagation()}>
-          <select aria-label={`Plot for ${c.name}`} value={c.property_id} disabled={busy === c.key} onChange={e => saveHouse(c, { property_id: e.target.value, paid: false })} style={{ minWidth: 170, marginBottom: 6 }}>
+          <select aria-label={`Plot for ${c.name}`} value={draft(c).property_id} disabled={busy === c.key} onChange={e => edit(c.key, { property_id: e.target.value, paid: false })} style={{ minWidth: 170, marginBottom: 6 }}>
             {properties.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
-          <input key={c.house_number} aria-label={`House number for ${c.name}`} placeholder="House number" maxLength={30} defaultValue={c.house_number} disabled={busy === c.key}
-            onBlur={e => { const v = e.target.value.trim(); if (v !== c.house_number) saveHouse(c, { house_number: v }); }} />
+          <input aria-label={`House number for ${c.name}`} placeholder="House number" maxLength={30} value={draft(c).house_number} disabled={busy === c.key}
+            onChange={e => edit(c.key, { house_number: e.target.value })} />
         </td>
         <td><Badge status={c.rented ? "rented" : c.latest_status} /></td>
         <td onClick={e => e.stopPropagation()}>
-          <select aria-label={`Rent this month for ${c.name}`} value={c.paid_amount != null ? "paid" : "due"} disabled={busy === c.key} onChange={e => saveHouse(c, { paid: e.target.value === "paid" })} style={{ minWidth: 150 }}>
+          <select aria-label={`Rent this month for ${c.name}`} value={draft(c).paid ? "paid" : "due"} disabled={busy === c.key} onChange={e => edit(c.key, { paid: e.target.value === "paid" })} style={{ minWidth: 150 }}>
             <option value="due">Rent due</option>
-            <option value="paid">{ksh(c.paid_amount ?? properties.find(p => p.id === c.property_id)?.monthly_rent ?? 0)} paid</option>
+            <option value="paid">{ksh(properties.find(p => p.id === draft(c).property_id)?.monthly_rent ?? 0)} paid</option>
           </select>
         </td>
         <td>{day(c.last_contact)}</td>
+        <td onClick={e => e.stopPropagation()}><button className="btn" disabled={busy === c.key} onClick={() => saveHouse(c)}>{busy === c.key ? "Saving…" : "Save"}</button></td>
       </tr>)}
-        {!visible.length && <tr><td colSpan={5} className="muted">{clients.length ? "No clients match your search." : "No clients yet. They appear here when someone enquires about one of your houses."}</td></tr>}
+        {!visible.length && <tr><td colSpan={6} className="muted">{clients.length ? "No clients match your search." : "No clients yet. They appear here when someone enquires about one of your houses."}</td></tr>}
       </tbody>
     </table></div>
 

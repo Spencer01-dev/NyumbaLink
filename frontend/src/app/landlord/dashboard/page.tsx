@@ -29,7 +29,8 @@ export default function LandlordDashboard() {
       // A problem with tenants must not blank the rest of the dashboard.
       let problem = "";
       const tenants = await authed<Tenant[]>("/landlord/tenants").catch(e => { problem = `Tenants: ${e.message}`; return [] as Tenant[]; });
-      setData({ ...overview, clients, tenants }); setNotice(problem);
+      const billing = await authed<any>("/landlord/tenants/billing").catch(e => { problem = `Fees: ${e.message}`; return { items: [], due_now: 0, upcoming: 0, month_end: null }; });
+      setData({ ...overview, clients, tenants, billing }); setNotice(problem);
     }
     catch (e) {
       const message = e instanceof Error ? e.message : "Unable to load dashboard";
@@ -129,6 +130,23 @@ export default function LandlordDashboard() {
             <td>{i.message}</td><td>{day(i.created_at)}</td><td><Badge status={i.status} /></td>
           </tr>)}
             {!inquiries.length && <tr><td colSpan={5} className="muted">No inquiries yet.</td></tr>}
+          </tbody>
+        </table></div>
+      </section>}
+
+      {show("commissions") && <section>
+        <h2 className="section-title">Monthly fees per tenant</h2>
+        <p className="muted small">Due now: <b>{ksh(data.billing.due_now)}</b> · Due at month end: <b>{ksh(data.billing.upcoming)}</b></p>
+        {data.billing.due_now > 0 && <button className="btn" style={{ marginBottom: 10 }} onClick={async () => {
+          try { await authed("/landlord/tenants/billing/pay", "POST"); setNotice("Approve the M-Pesa prompt on your phone, then refresh this page."); }
+          catch (e) { setNotice(e instanceof Error ? e.message : "Could not send the prompt"); }
+        }}>Pay {ksh(data.billing.due_now)}</button>}
+        <div className="card scroll"><table>
+          <thead><tr><th>Tenant</th><th>Month</th><th>Advertisement</th><th>Management</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>{data.billing.items.map((i: any) => <tr key={(i.tenant_id || i.client_id) + i.period}>
+            <td>{i.name}</td><td>{i.period}</td><td>{ksh(i.advertisement)}</td><td>{ksh(100)}</td><td><b>{ksh(i.amount)}</b></td><td>{i.due ? "Due now" : "Due at month end"}</td>
+          </tr>)}
+            {!data.billing.items.length && <tr><td colSpan={6} className="muted">No unpaid fees.</td></tr>}
           </tbody>
         </table></div>
       </section>}
