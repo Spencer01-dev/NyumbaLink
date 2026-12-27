@@ -105,8 +105,8 @@ td small { display:block; }
   .container, .wide { width:calc(100% - 24px); }
   .page-title, main h1 { font-size:22px; line-height:1.25; }
 
-  .site-nav { width:100%; flex-wrap:nowrap !important; overflow-x:auto; white-space:nowrap; padding-bottom:4px; }
-  .site-nav a { flex:none; padding:8px 0; }
+  .site-nav { width:100%; }
+  .site-nav a:not(.btn) { padding:8px 0; }
 
   .dash { display:block; }
   .side { position:sticky; top:0; z-index:1000; flex-wrap:nowrap; overflow-x:auto; padding:8px; gap:6px; }

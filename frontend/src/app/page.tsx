@@ -43,12 +43,11 @@ export default async function Home() {
     </section>
     <section className="container" style={{paddingBottom:65}}>
       <span className="muted">PLATFORM EXPERIENCES</span>
-      <h2 style={{fontSize:30,margin:"7px 0 20px"}}>Built for tenants, landlords and operations</h2>
+      <h2 style={{fontSize:30,margin:"7px 0 20px"}}>Built for tenants and landlords</h2>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(280px,1fr))",gap:20}}>
         {[
           {title:"Public Marketplace",desc:"Browse verified listings by town, estate and budget.",img:"/images/preview-public.jpg",href:"/properties"},
-          {title:"Landlord Portal",desc:"Submit properties, track WhatsApp inquiries and manage promotions.",img:"/images/preview-landlord.jpg",href:"/landlord"},
-          {title:"Admin Dashboard",desc:"Approve listings, monitor referrals and reconcile commissions.",img:"/images/preview-admin.jpg",href:"/admin"}
+          {title:"Landlord Portal",desc:"Submit properties, track WhatsApp inquiries and manage promotions.",img:"/images/preview-landlord.jpg",href:"/landlord"}
         ].map(item=><Link href={item.href} key={item.title} className="card" style={{display:"block"}}>
           <img src={item.img} alt={item.title} style={{width:"100%",height:190,objectFit:"cover",display:"block",borderBottom:"1px solid #e5eae7"}}/>
           <div style={{padding:18}}><h3 style={{margin:"0 0 6px"}}>{item.title}</h3><p className="muted" style={{margin:0,fontSize:14}}>{item.desc}</p></div>
