@@ -1,0 +1,5 @@
+ALTER TABLE public.landlord_clients
+  ADD COLUMN IF NOT EXISTS property_id UUID REFERENCES public.properties(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS house_number VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS paid_period VARCHAR(7),
+  ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(12,2);

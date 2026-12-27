@@ -8,12 +8,14 @@ const INQUIRY_STATUSES = ["new", "contacted", "viewing_scheduled", "viewing_comp
 
 type Inquiry = { id: string; status: string; message?: string; created_at: string; property_title?: string; property_code?: string };
 export type Client = {
-  key: string; name: string; phone: string; notes: string; rented: boolean; rent_paid: number;
+  key: string; property_id: string; house_number: string; paid_amount: number | null; name: string; phone: string; notes: string; rented: boolean; rent_paid: number;
   latest_status: string; last_contact: string; properties: string[]; inquiries: Inquiry[];
 };
 
-export default function ClientsPanel({ clients, reload, notify }: {
-  clients: Client[]; reload: () => Promise<void>; notify: (message: string) => void;
+type Plot = { id: string; title: string; monthly_rent: number };
+
+export default function ClientsPanel({ clients, properties, reload, notify }: {
+  properties: Plot[]; clients: Client[]; reload: () => Promise<void>; notify: (message: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -34,6 +36,17 @@ export default function ClientsPanel({ clients, reload, notify }: {
   function open(c: Client) {
     setOpenKey(c.key === openKey ? null : c.key);
     setNotes(c.notes || "");
+  }
+
+  async function saveHouse(c: Client, change: { property_id?: string; house_number?: string; paid?: boolean }) {
+    setBusy(c.key);
+    try {
+      await authed("/landlord/clients/house", "PUT", {
+        tenant_phone: c.phone, property_id: c.property_id, house_number: c.house_number, paid: c.paid_amount != null, ...change,
+      });
+      await reload(); notify("Saved.");
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not save"); }
+    finally { setBusy(""); }
   }
 
   async function saveNotes(c: Client) {
@@ -69,12 +82,23 @@ export default function ClientsPanel({ clients, reload, notify }: {
     </div>
 
     <div className="card scroll"><table>
-      <thead><tr><th>Client</th><th>Property</th><th>Status</th><th>Rent paid</th><th>Last contact</th></tr></thead>
+      <thead><tr><th>Client</th><th>Plot and house number</th><th>Status</th><th>Rent this month</th><th>Last contact</th></tr></thead>
       <tbody>{visible.map(c => <tr key={c.key} onClick={() => open(c)} style={{ cursor: "pointer", background: c.key === openKey ? "#f0f7f4" : undefined }}>
         <td><b>{c.name}</b><small className="muted">{c.phone}</small></td>
-        <td>{c.properties.join(", ")}</td>
+        <td onClick={e => e.stopPropagation()}>
+          <select aria-label={`Plot for ${c.name}`} value={c.property_id} disabled={busy === c.key} onChange={e => saveHouse(c, { property_id: e.target.value, paid: false })} style={{ minWidth: 170, marginBottom: 6 }}>
+            {properties.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+          <input key={c.house_number} aria-label={`House number for ${c.name}`} placeholder="House number" maxLength={30} defaultValue={c.house_number} disabled={busy === c.key}
+            onBlur={e => { const v = e.target.value.trim(); if (v !== c.house_number) saveHouse(c, { house_number: v }); }} />
+        </td>
         <td><Badge status={c.rented ? "rented" : c.latest_status} /></td>
-        <td>{c.rent_paid ? ksh(c.rent_paid) : <span className="muted">—</span>}</td>
+        <td onClick={e => e.stopPropagation()}>
+          <select aria-label={`Rent this month for ${c.name}`} value={c.paid_amount != null ? "paid" : "due"} disabled={busy === c.key} onChange={e => saveHouse(c, { paid: e.target.value === "paid" })} style={{ minWidth: 150 }}>
+            <option value="due">Rent due</option>
+            <option value="paid">{ksh(c.paid_amount ?? properties.find(p => p.id === c.property_id)?.monthly_rent ?? 0)} paid</option>
+          </select>
+        </td>
         <td>{day(c.last_contact)}</td>
       </tr>)}
         {!visible.length && <tr><td colSpan={5} className="muted">{clients.length ? "No clients match your search." : "No clients yet. They appear here when someone enquires about one of your houses."}</td></tr>}

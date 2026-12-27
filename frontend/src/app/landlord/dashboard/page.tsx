@@ -116,7 +116,7 @@ export default function LandlordDashboard() {
       {show("clients") && <TenantsPanel tenants={data.tenants} properties={properties} notify={setNotice}
         reload={async () => { await load(); }} />}
 
-      {show("clients") && <ClientsPanel clients={clients} notify={setNotice}
+      {show("clients") && <ClientsPanel properties={properties} clients={clients} notify={setNotice}
         reload={async () => { await load(); }} />}
 
       {show("inquiries") && <section>
