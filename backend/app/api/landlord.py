@@ -23,7 +23,7 @@ def dashboard(user=Depends(current_user)):
 def landlord_inquiries(user=Depends(current_user)):
     require_role(user, {"landlord"})
     return get_supabase().table("inquiries").select(
-        "*,properties!inner(id,title,property_code,landlord_id)"
+        "*,properties!inner(id,title,property_code,house_number,landlord_id)"
     ).eq("properties.landlord_id", user.id).order("created_at", desc=True).execute().data or []
 
 @router.get("/commissions")

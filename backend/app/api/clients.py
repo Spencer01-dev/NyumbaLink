@@ -18,6 +18,11 @@ def phone_key(phone: str) -> str:
     elif len(digits) == 9: digits = "254" + digits
     return digits
 
+def titled(prop: dict) -> str | None:
+    """Property name, followed by the house number when there is one."""
+    number = prop.get("house_number")
+    return f"{prop.get('title')} · House {number}" if number else prop.get("title")
+
 @router.get("")
 def list_clients(user=Depends(current_user)):
     require_role(user, {"landlord"})
@@ -38,7 +43,7 @@ def list_clients(user=Depends(current_user)):
         c["inquiries"].append({
             "id": inq["id"], "status": inq["status"], "message": inq.get("message"),
             "created_at": inq["created_at"], "property_id": inq["property_id"],
-            "property_title": (inq.get("properties") or {}).get("title"),
+            "property_title": titled(inq.get("properties") or {}),
             "property_code": (inq.get("properties") or {}).get("property_code"),
         })
     inquiry_to_key = {i["id"]: phone_key(i["tenant_phone"]) for i in inquiries}
