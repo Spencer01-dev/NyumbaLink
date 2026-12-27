@@ -1,22 +1,27 @@
 import Link from "next/link";
-import "@/app/nl.css";
+import { Bath, BedDouble, Clock } from "lucide-react";
 
-type Property = {
-  id:string; property_code:string; title:string; monthly_rent:number;
-  bedrooms:number; bathrooms:number;
-  locations?:{county:string;town:string;estate:string|null};
-  property_categories?:{name:string};
-  property_images?:{storage_path:string;is_cover:boolean;url?:string|null}[];
-};
+export function ago(date?: string | null) {
+  if (!date) return "";
+  const hours = Math.floor((Date.now() - new Date(date).getTime()) / 3600000);
+  if (hours < 1) return "Just now";
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
 
-export default function PropertyCard({ property }: {property:Property}) {
-  const cover = property.property_images?.find(x=>x.is_cover) || property.property_images?.[0];
-  const imgUrl = cover?.url || (cover?.storage_path?.startsWith("/") ? cover.storage_path : "/images/hero-kiirua.jpg");
-  return <article className="nl-box">
-    <div className="nl-photo" role="img" aria-label={property.title} style={{backgroundImage:`url("${imgUrl}")`}}/>
-    <div className="nl-price">KSh {Number(property.monthly_rent).toLocaleString("en-KE")} <small className="nl-muted">per month</small></div>
-    <p className="nl-muted">{property.bedrooms} bed, {property.bathrooms} bath, {property.property_categories?.name}</p>
-    <Link href={`/properties/${property.id}`}>{property.title}</Link>
-    <p className="nl-muted">{property.locations?.estate || property.locations?.town}, {property.locations?.county}</p>
-  </article>;
+export default function PropertyCard({ property: p }: { property: any }) {
+  const cover = p.property_images?.find((x: any) => x.is_cover) || p.property_images?.[0];
+  return <Link href={`/properties/${p.id}`} className="card listing">
+    <div className="photo">
+      {cover?.url ? <img src={cover.url} alt={p.title} /> : <span className="muted">Photos coming soon</span>}
+      {p.published_at && <span className="pill" suppressHydrationWarning><Clock size={14} />{ago(p.published_at)}</span>}
+    </div>
+    <div style={{ padding: 16 }}>
+      <strong style={{ fontSize: 22 }}>KSh {Number(p.monthly_rent).toLocaleString("en-KE")}</strong> <small className="muted">per month</small>
+      <div className="muted facts"><span><BedDouble size={16} />{p.bedrooms}</span><span><Bath size={16} />{p.bathrooms}</span><span>{p.property_categories?.name}</span></div>
+      <div style={{ color: "#087f5b" }}>{p.title}</div>
+      <b className="small">{[p.locations?.estate, p.locations?.town, p.locations?.county].filter((v, i, a) => v && a.indexOf(v) === i).join(", ")}</b>
+    </div>
+  </Link>;
 }

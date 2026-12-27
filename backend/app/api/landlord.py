@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from app.core.auth import current_user, require_role
 from app.core.db import get_supabase
+from app.api.properties import with_image_urls
 
 router = APIRouter(prefix="/landlord", tags=["Landlord"])
 
@@ -28,3 +29,16 @@ def landlord_inquiries(user=Depends(current_user)):
 def landlord_commissions(user=Depends(current_user)):
     require_role(user, {"landlord"})
     return get_supabase().table("commissions").select("*").eq("landlord_id", user.id).order("created_at", desc=True).execute().data or []
+
+@router.get("/overview")
+def overview(user=Depends(current_user)):
+    require_role(user, {"landlord"})
+    db = get_supabase()
+    properties = db.table("properties").select(
+        "*,locations(county,town,estate),property_categories(name),property_images(storage_path,is_cover,display_order)"
+    ).eq("landlord_id", user.id).order("created_at", desc=True).execute().data or []
+    return {
+        "properties": with_image_urls(properties),
+        "inquiries": landlord_inquiries(user),
+        "commissions": landlord_commissions(user),
+    }

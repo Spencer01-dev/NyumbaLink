@@ -1,5 +1,4 @@
 import secrets
-from datetime import datetime, timezone
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -88,31 +87,6 @@ def my_properties(user=Depends(current_user)):
     rows = get_supabase().table("properties").select("*,locations(county,town,estate),property_categories(name),property_images(storage_path,is_cover,display_order)").eq("landlord_id", user.id).order("created_at", desc=True).execute().data or []
     return with_image_urls(rows)
 
-@router.get("/admin/all")
-def all_properties(user=Depends(current_user)):
-    require_role(user, {"admin"})
-    db = get_supabase()
-    rows = db.table("properties").select("*,locations(county,town,estate),property_categories(name)").order("created_at", desc=True).execute().data or []
-    owners = {}
-    for row in rows:
-        key = row.get("landlord_id")
-        if key not in owners:
-            try:
-                account = db.auth.admin.get_user_by_id(key).user
-                owners[key] = {"name": (account.user_metadata or {}).get("full_name"), "email": account.email}
-            except Exception:
-                owners[key] = None
-        row["owner"] = owners[key]
-    return rows
-
-@router.post("/admin/{property_id}/publish")
-def publish_property(property_id: UUID, user=Depends(current_user)):
-    require_role(user, {"admin"})
-    now = datetime.now(timezone.utc).isoformat()
-    rows = get_supabase().table("properties").update({"status": "published", "published_at": now}).eq("id", str(property_id)).eq("status", "draft").execute().data
-    if not rows: raise HTTPException(404, "Draft not found")
-    return rows[0]
-
 def save_image(property_id: str, user, data: bytes):
     require_role(user, {"landlord"})
     db = get_supabase()
@@ -129,6 +103,15 @@ def save_image(property_id: str, user, data: bytes):
         "property_id": property_id, "storage_path": path,
         "display_order": count, "is_cover": count == 0
     }).execute().data[0]
+
+@router.post("/{property_id}/submit")
+def submit_property(property_id: UUID, user=Depends(current_user)):
+    require_role(user, {"landlord"})
+    result = get_supabase().table("properties").update({"status": "pending"}).eq(
+        "id", str(property_id)
+    ).eq("landlord_id", user.id).in_("status", ["draft", "rejected"]).execute()
+    if not result.data: raise HTTPException(404, "No draft listing to submit")
+    return result.data[0]
 
 @router.post("/{property_id}/images")
 async def upload_image(property_id: UUID, request: Request, user=Depends(current_user)):

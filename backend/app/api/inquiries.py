@@ -15,7 +15,11 @@ def create_inquiry(payload: InquiryCreate):
     code = "NL-REF-" + secrets.token_hex(5).upper()
     data = payload.model_dump(mode="json")
     data.update({"referral_code": code, "source": "website"})
-    return db.table("inquiries").insert(data).execute().data[0]
+    inquiry = db.table("inquiries").insert(data).execute().data[0]
+    pins = db.table("property_pins").select("latitude,longitude,directions").eq(
+        "property_id", str(payload.property_id)
+    ).limit(1).execute().data
+    return {**inquiry, "pin": pins[0] if pins else None}
 
 @router.post("/{inquiry_id}/whatsapp-click")
 def whatsapp_click(inquiry_id: str):

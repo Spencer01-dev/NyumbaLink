@@ -1,6 +1,7 @@
 "use client";
 import { useEffect,useState } from "react";
 import { supabase } from "@/lib/supabase";
+import PendingListings from "@/components/PendingListings";
 
 export default function AdminDashboard(){
  const [data,setData]=useState<any>(null); const [notice,setNotice]=useState("");
@@ -42,5 +43,6 @@ export default function AdminDashboard(){
   {data&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:15,marginTop:20}}>
    {Object.entries(data).map(([k,v])=><div className="card" style={{padding:20}} key={k}><p className="muted">{k.replaceAll("_"," ")}</p><strong style={{fontSize:30}}>{String(v)}</strong></div>)}
   </div>}
+  {data&&<PendingListings/>}
  </main>;
 }

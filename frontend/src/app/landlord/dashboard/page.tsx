@@ -1,41 +1,106 @@
 "use client";
-import { useEffect,useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Clover,ArrowLeft,House,CreditCard,Wrench,Inbox,Building2,Users,Receipt,CircleDollarSign,Percent,BarChart3 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
-import LandlordSide from "@/components/LandlordSide";
-import "./landlord.css";
+import { Building2, CheckCircle2, LayoutDashboard, MessageSquare, Wallet } from "lucide-react";
+import DashboardShell, { Badge, Stat } from "@/components/DashboardShell";
+import { authed, day, ksh } from "@/lib/authed";
 
+const NAV = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "properties", label: "Properties", icon: Building2 },
+  { id: "inquiries", label: "Inquiries", icon: MessageSquare },
+  { id: "commissions", label: "Commissions", icon: Wallet },
+];
 
 export default function LandlordDashboard() {
- const [items,setItems]=useState<any[]>([]); const [ready,setReady]=useState(false); const [shut,setShut]=useState(false);
- const [notice,setNotice]=useState("Sign in to view your landlord dashboard.");
- useEffect(()=>{(async()=>{
-  const token=(await supabase?.auth.getSession())?.data.session?.access_token;
-  if(!token)return;
-  try{
-   const r=await fetch(`${process.env.NEXT_PUBLIC_API_URL}/properties/landlord/mine`,{headers:{Authorization:`Bearer ${token}`}});
-   if(!r.ok)throw new Error("Could not load listings. Check that your landlord profile is active.");
-   setItems(await r.json());setReady(true);setNotice("");
-  }catch(e){setNotice(e instanceof Error?e.message:"Unable to load dashboard");}
- })()},[]);
- const now=new Date();
- const added=(back:number)=>{const d=new Date(now.getFullYear(),now.getMonth()-back,1);return items.filter(p=>{const c=new Date(p.created_at);return c.getMonth()===d.getMonth()&&c.getFullYear()===d.getFullYear()}).length};
- const before=added(1), diff=before?`${((added(0)-before)/before*100).toFixed(1)}%`:"";
- const stats=[["Total property",ready?items.length:"—",diff,Building2],["Total tenants","—","",Users],["Total income","—","",CreditCard]] as const;
+  const [data, setData] = useState<any>(null);
+  const [notice, setNotice] = useState("");
+  const [signedOut, setSignedOut] = useState(false);
+  const [tab, setTab] = useState("overview");
+  const [busy, setBusy] = useState("");
 
- return <div className={`ll ${shut?"shut":""}`}>
-  <LandlordSide on="Home" toggle={()=>setShut(!shut)}/>
-  <main>
-   <section><h1>Overview</h1><p>Real-time information and activities of your property.</p>{notice&&<p role="status">{notice}</p>}
-    <div className="strip">{stats.map(([label,value,change,Icon])=><div className="card stat" key={label}><div className="round"><Icon size={18}/></div><p>{label}</p><div className="between"><strong>{value}</strong>{change&&<span><span className="chip">{change}</span> last month</span>}</div></div>)}</div></section>
-   <section id="properties"><div className="between"><h2>Properties</h2><Link className="add" href="/landlord/properties/new">Add property</Link></div>
-    <div className="strip">{items.map(p=>{const img=p.property_images?.[0]?.url;return <div className="card" key={p.id}>
-     <div className="photo" style={img?{backgroundImage:`url("${img}")`}:undefined}>{!img&&"No photo yet"}</div>
-     <div className="body between"><b>{p.title}</b><span className="chip">{p.status==="published"?"Active":p.status}</span></div>
-     <div className="foot"><p>Lease remaining</p><div className="between"><House size={16}/><b>—</b><span className="bar"/></div></div>
-    </div>})}{ready&&!items.length&&<p>No properties yet. Add your first one.</p>}</div></section>
-   <section><h2>Maintenance requests</h2><p>No maintenance requests to show.</p></section>
-  </main>
- </div>;
+  async function load() {
+    try { setData(await authed("/landlord/overview")); setNotice(""); }
+    catch (e) {
+      const message = e instanceof Error ? e.message : "Unable to load dashboard";
+      if (message === "SIGNED_OUT") setSignedOut(true); else setNotice(message);
+    }
+  }
+  useEffect(() => { load(); }, []);
+
+  async function submit(id: string) {
+    setBusy(id);
+    try { await authed(`/properties/${id}/submit`, "POST"); await load(); }
+    catch (e) { setNotice(e instanceof Error ? e.message : "Could not submit"); }
+    finally { setBusy(""); }
+  }
+
+  if (signedOut) return <main className="container" style={{ padding: "60px 0" }}>
+    <h1>Please sign in</h1><Link className="btn" href="/landlord/register">Landlord sign in</Link>
+  </main>;
+
+  const properties: any[] = data?.properties || [];
+  const inquiries: any[] = data?.inquiries || [];
+  const commissions: any[] = data?.commissions || [];
+  const due = commissions.filter(c => c.status !== "paid").reduce((s, c) => s + Number(c.commission_amount), 0);
+  const show = (id: string) => tab === "overview" || tab === id;
+
+  return <DashboardShell role="Landlord" items={NAV} active={tab} onSelect={setTab}>
+    <div className="toolbar" style={{ padding: 0 }}>
+      <div style={{ marginRight: "auto" }}><h1 className="page-title">{NAV.find(n => n.id === tab)?.label}</h1><span className="muted">Your properties and tenant activity.</span></div>
+      <Link className="btn" href="/landlord/properties/new">+ Add property</Link>
+    </div>
+    {notice && <p role="status" className="card" style={{ padding: 16 }}>{notice}</p>}
+    {!data ? !notice && <p className="muted">Loading…</p> : <>
+      {tab === "overview" && <div className="stats">
+        <Stat label="Total properties" value={properties.length} icon={Building2} color="#087f5b" />
+        <Stat label="Published" value={properties.filter(p => p.status === "published").length} icon={CheckCircle2} color="#65a30d" />
+        <Stat label="Inquiries" value={inquiries.length} icon={MessageSquare} color="#6366f1" />
+        <Stat label="Commissions due" value={ksh(due)} icon={Wallet} color="#e8890c" />
+      </div>}
+
+      {show("properties") && <section>
+        <h2 className="section-title">Properties</h2>
+        <div className="grid">{properties.map(p => {
+          const cover = p.property_images?.[0]?.url;
+          return <article className="card" key={p.id}>
+            <div className="photo">{cover ? <img src={cover} alt={p.title} /> : <span className="muted">No photo</span>}</div>
+            <div style={{ padding: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{p.title}</b><Badge status={p.status} /></div>
+              <p className="muted small">{p.locations?.estate}, {p.locations?.town} · {p.property_code}</p>
+              <b>{ksh(p.monthly_rent)}</b> <span className="muted small">per month</span>
+              {["draft", "rejected"].includes(p.status) && <button className="btn" style={{ width: "100%", marginTop: 12 }} disabled={busy === p.id} onClick={() => submit(p.id)}>Submit for review</button>}
+            </div>
+          </article>;
+        })}</div>
+        {!properties.length && <p className="card" style={{ padding: 20 }}>No properties yet. Add your first one.</p>}
+      </section>}
+
+      {show("inquiries") && <section>
+        <h2 className="section-title">Inquiries</h2>
+        <div className="card scroll"><table>
+          <thead><tr><th>Tenant</th><th>Property</th><th>Message</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>{inquiries.map(i => <tr key={i.id}>
+            <td>{i.tenant_name}<small><a href={`tel:${i.tenant_phone}`}>{i.tenant_phone}</a></small></td>
+            <td>{i.properties?.title}<small className="muted">{i.referral_code}</small></td>
+            <td>{i.message}</td><td>{day(i.created_at)}</td><td><Badge status={i.status} /></td>
+          </tr>)}
+            {!inquiries.length && <tr><td colSpan={5} className="muted">No inquiries yet.</td></tr>}
+          </tbody>
+        </table></div>
+      </section>}
+
+      {show("commissions") && <section>
+        <h2 className="section-title">Commissions</h2>
+        <div className="card scroll"><table>
+          <thead><tr><th>Date</th><th>Rent</th><th>Rate</th><th>Commission</th><th>Status</th></tr></thead>
+          <tbody>{commissions.map(c => <tr key={c.id}>
+            <td>{day(c.created_at)}</td><td>{ksh(c.rental_amount)}</td><td>{c.agreed_rate}%</td><td>{ksh(c.commission_amount)}</td><td><Badge status={c.status} /></td>
+          </tr>)}
+            {!commissions.length && <tr><td colSpan={5} className="muted">No commissions.</td></tr>}
+          </tbody>
+        </table></div>
+      </section>}
+    </>}
+  </DashboardShell>;
 }
