@@ -80,10 +80,12 @@ def rent_payment_status(reference: str):
 def _record_rental(db, payment, now):
     if payment["purpose"] != "rent_first_month":
         return  # Deposits are recorded but carry no commission.
-    inquiry = db.table("inquiries").select("id,properties!inner(landlord_id)").eq(
+    inquiry = db.table("inquiries").select("id,property_id,properties!inner(landlord_id)").eq(
         "id", payment["inquiry_id"]).maybe_single().execute().data
     if not inquiry: return
     landlord_id = inquiry["properties"]["landlord_id"]
+    db.table("properties").update({"status": "occupied", "rented_at": now}).eq(
+        "id", inquiry["property_id"]).eq("status", "published").execute()
     db.table("inquiries").update({"status": "rented", "landlord_confirmed": True, "rented_at": now}).eq(
         "id", inquiry["id"]).execute()
     rule = db.table("commission_rules").select("rate_percent").eq("landlord_id", landlord_id).eq(

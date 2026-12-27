@@ -1,11 +1,16 @@
 import { supabase } from "@/lib/supabase";
 
-export async function authed<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export async function accessToken(): Promise<string> {
   const { data } = (await supabase?.auth.getSession()) || { data: { session: null } };
-  if (!data.session) throw new Error("SIGNED_OUT");
+  return data.session?.access_token || "";
+}
+
+export async function authed<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const token = await accessToken();
+  if (!token) throw new Error("SIGNED_OUT");
   const r = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
     method, cache: "no-store",
-    headers: { Authorization: `Bearer ${data.session.access_token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+    headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const json = await r.json().catch(() => ({}));

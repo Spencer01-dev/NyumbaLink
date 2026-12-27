@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 
 class PropertyCreate(BaseModel):
@@ -46,3 +46,18 @@ class PaymentInitiate(BaseModel):
 
 class PropertyOut(BaseModel):
     model_config = ConfigDict(extra="allow")
+
+class PropertyUpdate(BaseModel):
+    location_id: Optional[UUID] = None
+    category_id: Optional[UUID] = None
+    title: Optional[str] = Field(default=None, min_length=5, max_length=180)
+    description: Optional[str] = Field(default=None, min_length=20, max_length=10000)
+    monthly_rent: Optional[float] = Field(default=None, gt=0)
+    deposit_amount: Optional[float] = Field(default=None, ge=0)
+    bedrooms: Optional[int] = Field(default=None, ge=0, le=30)
+    bathrooms: Optional[int] = Field(default=None, ge=0, le=30)
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+
+class AvailabilityUpdate(BaseModel):
+    status: Literal["published", "occupied"]

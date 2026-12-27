@@ -89,6 +89,7 @@ export default function LandlordDashboard() {
               <button className="btn secondary" style={{ width: "100%", marginTop: 8 }} disabled={busy === p.id} onClick={() => setHere(p.id)}>
                 {p.latitude == null ? "Use my exact location here" : "Update exact location"}
               </button>
+              <Link className="btn secondary" style={{ width: "100%", marginTop: 8 }} href={`/landlord/properties/${p.id}/edit`}>Edit property</Link>
               {["draft", "rejected"].includes(p.status) && <button className="btn" style={{ width: "100%", marginTop: 12 }} disabled={busy === p.id} onClick={() => submit(p.id)}>Submit for review</button>}
             </div>
           </article>;

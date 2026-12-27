@@ -22,8 +22,12 @@ export default async function PropertyDetail({ params }: { params: Promise<{ id:
           href={`https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`}>Get directions</a>}
       </div>
       <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-        <PayRent propertyId={p.id} monthlyRent={Number(p.monthly_rent)} deposit={p.deposit_amount ? Number(p.deposit_amount) : null} />
-        <InquiryForm propertyId={p.id} />
+        {p.status === "occupied"
+          ? <div className="card" style={{ padding: 20 }}><b>This house has been rented.</b><p className="muted small" style={{ margin: "6px 0 0" }}>Browse other listings in the area.</p></div>
+          : <>
+              <PayRent propertyId={p.id} monthlyRent={Number(p.monthly_rent)} deposit={p.deposit_amount ? Number(p.deposit_amount) : null} />
+              <InquiryForm propertyId={p.id} />
+            </>}
       </div>
     </div>
   </main>;

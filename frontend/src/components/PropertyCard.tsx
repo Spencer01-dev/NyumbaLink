@@ -18,7 +18,9 @@ export default function PropertyCard({ property: p, selected = false, onPick, di
   const body = <>
     <div className="photo">
       {cover?.url ? <img src={cover.url} alt={p.title} /> : <span className="muted">Photos coming soon</span>}
-      {p.published_at && <span className="pill" suppressHydrationWarning><Clock size={14} />{ago(p.published_at)}</span>}
+      {p.status === "occupied"
+        ? <span className="pill" style={{ background: "#b45309" }}>Rented</span>
+        : p.published_at && <span className="pill" suppressHydrationWarning><Clock size={14} />{ago(p.published_at)}</span>}
     </div>
     <div style={{ padding: 16 }}>
       <strong style={{ fontSize: 22 }}>KSh {Number(p.monthly_rent).toLocaleString("en-KE")}</strong> <small className="muted">per month</small>
