@@ -1,3 +1,4 @@
+import logging
 import secrets
 from datetime import datetime, timezone
 from typing import Literal
@@ -103,6 +104,29 @@ def _open_tenancy(db, payment, result, now):
         "period": payment["period"], "amount": payment["amount"], "method": "mpesa_site",
         "reference": result.get("mpesa_receipt"), "paid_at": now}).execute()
 
+def _log_message(db, payment, result):
+    """Saves every website payment to the admin's messages."""
+    try:
+        tenant = {}
+        if payment.get("tenant_id"):
+            tenant = db.table("tenants").select("id,name,landlord_id").eq("id", payment["tenant_id"]).single().execute().data
+        elif payment.get("bill_id"):
+            bill = db.table("utility_bills").select("tenant_id").eq("id", payment["bill_id"]).single().execute().data
+            tenant = db.table("tenants").select("id,name,landlord_id").eq("id", bill["tenant_id"]).single().execute().data
+        elif payment.get("inquiry_id"):
+            row = db.table("inquiries").select("tenant_name,properties!inner(landlord_id)").eq(
+                "id", payment["inquiry_id"]).single().execute().data
+            tenant = {"name": row["tenant_name"], "landlord_id": row["properties"]["landlord_id"]}
+        code = result.get("mpesa_receipt") or result.get("provider_reference")
+        text = (f"Website payment confirmed. M-Pesa code {code or 'not supplied'}. KSh {payment['amount']} "
+                f"from {payment.get('payer_phone')} for {payment['purpose'].replace('_', ' ')}.")
+        db.table("payment_messages").insert({
+            "tenant_id": tenant.get("id"), "landlord_id": tenant.get("landlord_id"), "source": "website",
+            "purpose": payment["purpose"], "sender": tenant.get("name"), "code": code,
+            "amount": payment["amount"], "phone": payment.get("payer_phone"), "message": text}).execute()
+    except Exception:  # never let the log stop a payment from being recorded
+        logging.exception("Could not save payment message for %s", payment.get("id"))
+
 def _mark_paid(db, payment, result):
     now = datetime.now(timezone.utc).isoformat()
     paid = result.get("amount")
@@ -115,6 +139,7 @@ def _mark_paid(db, payment, result):
         "mpesa_receipt": result.get("mpesa_receipt") or result.get("provider_reference"),
     }).eq("id", payment["id"]).eq("status", "pending").execute().data
     if not claimed: return
+    _log_message(db, payment, result)
     if payment["purpose"] == "rent_monthly" and payment.get("tenant_id"):
         tenant = db.table("tenants").select("landlord_id").eq("id", payment["tenant_id"]).single().execute().data
         db.table("tenant_payments").insert({"tenant_id": payment["tenant_id"], "landlord_id": tenant["landlord_id"],

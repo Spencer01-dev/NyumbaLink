@@ -35,7 +35,7 @@ def me(user=Depends(current_user)):
             "claims": claims,
             "id": t["id"], "name": t["name"], "phone": t["phone"], "house": house[0]["title"] if house else None,
             "monthly_rent": float(t["monthly_rent"]), "rent_due_day": t["rent_due_day"],
-            "move_in_date": t.get("move_in_date"), "paid_this_period": paid,
+            "move_in_date": t.get("move_in_date"), "since": t.get("move_in_date") or t.get("created_at"), "paid_this_period": paid,
             "period_status": period_status(t, paid, now), "history": history[:24],
         })
     # Admins never need to pay. Everyone else needs a paid or already linked home.
@@ -125,6 +125,8 @@ def my_home(db, tenant_id: str, user) -> dict:
 def mark_paid(tenant_id: str, payload: Claim, user=Depends(current_user)):
     """Rent paid outside the app. It counts only after the landlord confirms it."""
     require_role(user, {"tenant"})
+    if payload.method == "mpesa":
+        raise HTTPException(400, "Send M-Pesa payments on the M-Pesa code page")
     db = get_supabase()
     t = my_home(db, tenant_id, user)
     if db.table("rent_claims").select("id").eq("tenant_id", tenant_id).eq("status", "pending").execute().data:

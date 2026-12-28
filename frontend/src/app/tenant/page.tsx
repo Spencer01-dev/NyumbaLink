@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { signInWith } from "@/lib/signin";
 import { authed, ksh, day } from "@/lib/authed";
 import PayToOpen from "@/components/PayToOpen";
+import { RentAlert, RentHistory } from "@/components/RentAlerts";
 import TenantBills from "@/components/TenantBills";
 
 const STATUS: Record<string, string> = { paid: "Paid", partial: "Partly paid", due: "Due", overdue: "Overdue", left: "Moved out", awaiting_fee: "Waiting for landlord to activate" };
@@ -75,6 +76,10 @@ export default function TenantPage() {
 
     {data && <p className="card" style={{ padding: 16, marginTop: 16 }}>Once you make payments, either manually or through the website, contact the admin on the <a href="/tenant/tickets"><u>Tickets page</u></a>.</p>}
 
+    {data?.unlocked && data.homes.map((h: any) => <RentAlert key={h.id} home={h} />)}
+
+    {data?.unlocked && <p className="card" style={{ padding: 16, marginTop: 16 }}><b>Paid by M-Pesa outside this website?</b> Send your M-Pesa message on the <a href="/tenant/mpesa"><u>M-Pesa code page</u></a>. It goes straight to the admin as your proof of payment. Payments made on this website are saved automatically.</p>}
+
     {data?.unlocked && <TenantBills />}
 
     {data?.unlocked && data.homes.map((h: any) => <section className="card" style={box} key={h.id}>
@@ -91,6 +96,8 @@ export default function TenantPage() {
         </form>
       </>}
       {h.claims.map((c: any) => <div className="small" key={c.id}>{c.period} · {ksh(c.amount)} · {c.status === "pending" ? "Waiting for landlord to confirm" : c.status === "confirmed" ? "Confirmed by landlord" : "Not confirmed. Contact your landlord."}</div>)}
+      <h3 style={{ margin: 0 }}>Rent by month</h3>
+      <RentHistory home={h} />
       <h3 style={{ margin: 0 }}>Payment history</h3>
       {h.history.map((p: any) => <div key={p.id}>{day(p.paid_at)} · {p.period} · {ksh(p.amount)}</div>)}
       {!h.history.length && <p className="muted">No payments yet.</p>}
