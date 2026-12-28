@@ -103,19 +103,37 @@ export default function ListingMap(props: Props) {
     if (k && it) k.map.flyTo(it.pos, Math.max(k.map.getZoom(), 15), { duration: 0.6 });
   }, [props.selectedId]);
 
+  // Named landmarks around the selected house, shown without pressing any button.
+  const [near, setNear] = useState<Poi[]>([]);
+  const chosen = props.items.find(i => i.id === props.selectedId && !i.approx);
+  useEffect(() => {
+    setNear([]);
+    if (!chosen) return;
+    let gone = false;
+    const [lat, lng] = chosen.pos, d = 0.0054; // about 600 m each way
+    fetchPois(Object.keys(POI_KINDS) as PoiKind[], { south: lat - d, west: lng - d, north: lat + d, east: lng + d })
+      .then(found => {
+        const far = (p: Poi) => (p.lat - lat) ** 2 + (p.lng - lng) ** 2;
+        if (!gone) setNear(found.sort((a, b) => far(a) - far(b)).slice(0, 8));
+      })
+      .catch(() => {});
+    return () => { gone = true; };
+  }, [props.selectedId]);
+
   // Nearby places.
   useEffect(() => {
     const k = kit.current;
     if (!k) return;
     const { L } = k;
     k.pois.clearLayers();
-    pois.forEach(p => {
+    const named = new Set(near.map(p => p.id));
+    [...near, ...pois.filter(p => !named.has(p.id))].forEach(p => {
       const kind = POI_KINDS[p.kind];
       L.marker([p.lat, p.lng], {
         icon: L.divIcon({ className: "", iconSize: null, html: `<div class="poi">${kind.emoji}</div>` }),
-      }).bindTooltip(`${esc(kind.label)}: ${esc(p.name)}`).addTo(k.pois);
+      }).bindTooltip(named.has(p.id) ? esc(p.name) : `${esc(kind.label)}: ${esc(p.name)}`, { permanent: named.has(p.id), direction: "top" }).addTo(k.pois);
     });
-  }, [ready, pois]);
+  }, [ready, pois, near]);
 
   // User location and route.
   useEffect(() => {

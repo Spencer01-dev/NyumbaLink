@@ -49,6 +49,7 @@ class PropertyOut(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 class PropertyUpdate(BaseModel):
+    address_description: Optional[str] = Field(default=None, max_length=300)
     house_number: Optional[str] = Field(default=None, max_length=300)
     location_id: Optional[UUID] = None
     category_id: Optional[UUID] = None

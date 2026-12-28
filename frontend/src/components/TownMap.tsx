@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 
 // Approximate town positions; listings do not store their own coordinates yet.
 const TOWNS: Record<string, [number, number]> = {
-  "Kiirua": [0.09, 37.5], "Meru Town": [0.047, 37.65], "Nkubu": [-0.065, 37.665],
+  "Kiirua": [0.1198, 37.5591], "Meru Town": [0.047, 37.65], "Nkubu": [-0.065, 37.665],
   "Maua": [0.233, 37.94], "Timau": [0.087, 37.24],
 };
 

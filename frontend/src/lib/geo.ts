@@ -13,7 +13,7 @@ export const POI_KINDS: Record<PoiKind, { label: string; emoji: string; filters:
 
 // Approximate town centres, used only for listings without their own coordinates.
 export const TOWNS: Record<string, LatLng> = {
-  Kiirua: [0.09, 37.5], "Meru Town": [0.047, 37.65], Nkubu: [-0.065, 37.665], Maua: [0.233, 37.94], Timau: [0.087, 37.24],
+  Kiirua: [0.1198, 37.5591], "Meru Town": [0.047, 37.65], Nkubu: [-0.065, 37.665], Maua: [0.233, 37.94], Timau: [0.087, 37.24],
 };
 
 // Exact coordinates when the landlord gave them; otherwise a spot near the town, marked approximate.

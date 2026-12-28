@@ -28,6 +28,7 @@ export default function PropertyCard({ property: p, selected = false, onPick, di
       <div className="muted facts"><span><BedDouble size={16} />{p.bedrooms}</span><span><Bath size={16} />{p.bathrooms}</span><span>{p.property_categories?.name}</span></div>
       <div style={{ color: "#087f5b" }}>{p.title}</div>
       <b className="small">{place}</b>
+      {p.address_description && <div className="muted small">Near: {p.address_description}</div>}
       {distanceKm != null && <div className="dist"><Navigation size={14} />{distanceKm.toFixed(1)} km away</div>}
       {approx && <div className="dist muted"><Navigation size={14} />Exact spot not set yet</div>}
     </div>

@@ -31,7 +31,7 @@ export default function EditProperty() {
       if (!found) { setStatus("Property not found."); return; }
       setP(found);
       setForm({
-        title: found.title, house_number: found.house_number || "", description: found.description, monthly_rent: String(found.monthly_rent),
+        address_description: found.address_description || "", title: found.title, house_number: found.house_number || "", description: found.description, monthly_rent: String(found.monthly_rent),
         deposit_amount: found.deposit_amount == null ? "" : String(found.deposit_amount),
         bedrooms: String(found.bedrooms), bathrooms: String(found.bathrooms),
         location_id: found.location_id, category_id: found.category_id,
@@ -61,7 +61,7 @@ export default function EditProperty() {
     setBusy(true); setStatus("Saving…");
     try {
       await authed(`/properties/${id}`, "PATCH", {
-        title: form.title, house_number: form.house_number.trim() || null, description: form.description,
+        address_description: form.address_description.trim() || null, title: form.title, house_number: form.house_number.trim() || null, description: form.description,
         monthly_rent: Number(form.monthly_rent),
         deposit_amount: form.deposit_amount ? Number(form.deposit_amount) : null,
         bedrooms: Number(form.bedrooms), bathrooms: Number(form.bathrooms),
@@ -179,6 +179,7 @@ export default function EditProperty() {
       <h2 style={{ margin: 0 }}>Details</h2>
       <div><label htmlFor="title">Rental / plot name</label><input id="title" name="title" required minLength={5} value={form.title || ""} onChange={set} /></div>
       <div><label htmlFor="house_number">Vacant house numbers (separate with commas)</label><input id="house_number" name="house_number" required maxLength={300} placeholder="e.g. A1, B4, C2" value={form.house_number || ""} onChange={set} /></div>
+      <div><label htmlFor="address_description">Nearby landmarks (school, church, market, etc.)</label><input id="address_description" name="address_description" maxLength={300} placeholder="e.g. Behind the market, next to the church" value={form.address_description || ""} onChange={set}/></div>
       <div><label htmlFor="description">Description</label><textarea id="description" name="description" required minLength={20} rows={5} value={form.description || ""} onChange={set} /></div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         <div><label htmlFor="monthly_rent">Monthly rent (KES)</label><input id="monthly_rent" name="monthly_rent" type="number" min="1" required value={form.monthly_rent || ""} onChange={set} /></div>

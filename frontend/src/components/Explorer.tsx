@@ -25,7 +25,7 @@ export default function Explorer({ properties, categories, initial }: {
 
   const shown = useMemo(() => {
     const list = properties.filter(p =>
-      [p.title, p.locations?.estate, p.locations?.town].join(" ").toLowerCase().includes(text.trim().toLowerCase()) &&
+      [p.title, p.locations?.estate, p.locations?.town, p.address_description].join(" ").toLowerCase().includes(text.trim().toLowerCase()) &&
       (!category || p.property_categories?.slug === category) &&
       (!min || Number(p.monthly_rent) >= Number(min)) &&
       (!max || Number(p.monthly_rent) <= Number(max)));
@@ -82,6 +82,7 @@ export default function Explorer({ properties, categories, initial }: {
         <div>
           <b>{selected.title}</b>
           <div className="muted small">KSh {Number(selected.monthly_rent).toLocaleString("en-KE")} per month · {selected.locations?.estate || selected.locations?.town}</div>
+          {selected.address_description && <div className="small">Near: {selected.address_description}</div>}
         </div>
         {selectedPoint.approx
           ? <p className="warn">The landlord has not set this house's exact spot yet, so directions are not available. Contact the landlord or view the details.</p>
