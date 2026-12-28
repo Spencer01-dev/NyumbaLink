@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { signInWith } from "@/lib/signin";
 import { authed, ksh, day } from "@/lib/authed";
+import PayToOpen from "@/components/PayToOpen";
+import TenantBills from "@/components/TenantBills";
 
 const STATUS: Record<string, string> = { paid: "Paid", partial: "Partly paid", due: "Due", overdue: "Overdue", left: "Moved out", awaiting_fee: "Waiting for landlord to activate" };
 
@@ -67,9 +69,15 @@ export default function TenantPage() {
 
     {signedIn && <button className="btn secondary" onClick={signOut}>Sign out</button>}
 
+    {data && !data.unlocked && <PayToOpen phone={data.profile.phone || ""} onOpen={load} />}
+
+    {data?.unlocked && !data.homes.length && <p className="muted">No house is linked to this account.</p>}
+
     {data && <p className="card" style={{ padding: 16, marginTop: 16 }}>Once you make payments, either manually or through the website, contact the admin on the <a href="/tenant/tickets"><u>Tickets page</u></a>.</p>}
 
-    {data && data.homes.map((h: any) => <section className="card" style={box} key={h.id}>
+    {data?.unlocked && <TenantBills />}
+
+    {data?.unlocked && data.homes.map((h: any) => <section className="card" style={box} key={h.id}>
       <h2 style={{ margin: 0 }}>{h.house || "Your house"}</h2>
       <p>Rent {ksh(h.monthly_rent)}, due on day {h.rent_due_day}. Paid this month: {ksh(h.paid_this_period)}. Status: <b>{STATUS[h.period_status]}</b></p>
       {h.period_status !== "paid" && h.period_status !== "left" && <>
@@ -88,11 +96,7 @@ export default function TenantPage() {
       {!h.history.length && <p className="muted">No payments yet.</p>}
     </section>)}
 
-    {data && <>
-      <form className="card" style={box} onSubmit={e => send(e, "/tenant/join", "POST", { code: f.code }, "Your house has been added.")}>
-        {field("code", data.homes.length ? "Add another house: code from your landlord" : "Enter the code from your landlord")}
-        <button className="btn">Link my house</button>
-      </form>
+    {data?.unlocked && <>
       <form className="card" style={box} onSubmit={e => send(e, "/tenant/profile", "PATCH", { name: f.name, phone: f.phone }, "Profile saved.")}>
         <h2 style={{ margin: 0 }}>My profile</h2>
         {field("name", "Full name")}{field("phone", "Phone number", "tel")}

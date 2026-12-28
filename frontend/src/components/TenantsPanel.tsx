@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/DashboardShell";
 import { authed, day, ksh } from "@/lib/authed";
+import LandlordBills from "@/components/LandlordBills";
 
 export type TenantPayment = { id: string; amount: number; method: string; period: string; reference?: string; paid_at: string };
 export type Tenant = {
@@ -202,5 +203,6 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
         </tbody>
       </table></div>
     </div>}
+    <LandlordBills tenants={tenants} />
   </section>;
 }

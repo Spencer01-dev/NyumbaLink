@@ -92,6 +92,17 @@ def _record_rental(db, payment, now):
         "id", inquiry["id"]).execute()
     # The NyumbaLink fee is the flat first-month charge in tenants.billing_for.
 
+def _open_tenancy(db, payment, result, now):
+    inquiry = db.table("inquiries").select("property_id,tenant_name").eq("id", payment["inquiry_id"]).single().execute().data
+    prop = db.table("properties").select("landlord_id,monthly_rent").eq("id", inquiry["property_id"]).single().execute().data
+    tenant = db.table("tenants").insert({
+        "landlord_id": prop["landlord_id"], "property_id": inquiry["property_id"], "user_id": payment["user_id"],
+        "name": inquiry["tenant_name"], "phone": payment["payer_phone"], "monthly_rent": prop["monthly_rent"],
+        "rent_due_day": 1, "move_in_date": now[:10], "status": "active"}).execute().data[0]
+    db.table("tenant_payments").insert({"tenant_id": tenant["id"], "landlord_id": prop["landlord_id"],
+        "period": payment["period"], "amount": payment["amount"], "method": "mpesa_site",
+        "reference": result.get("mpesa_receipt"), "paid_at": now}).execute()
+
 def _mark_paid(db, payment, result):
     now = datetime.now(timezone.utc).isoformat()
     paid = result.get("amount")
@@ -109,10 +120,18 @@ def _mark_paid(db, payment, result):
         db.table("tenant_payments").insert({"tenant_id": payment["tenant_id"], "landlord_id": tenant["landlord_id"],
             "period": payment["period"], "amount": payment["amount"], "method": "mpesa_site",
             "reference": result.get("mpesa_receipt"), "paid_at": now}).execute()
+        if payment.get("user_id"):  # tenant sign-up: the payment opens the account
+            db.table("tenants").update({"user_id": payment["user_id"]}).eq(
+                "id", payment["tenant_id"]).is_("user_id", "null").execute()
+    elif payment["purpose"] == "utility_bill":
+        db.table("utility_bills").update({"status": "paid", "paid_at": now,
+            "reference": result.get("mpesa_receipt")}).eq("id", payment["bill_id"]).eq("status", "unpaid").execute()
     elif payment["purpose"] == "commission":
         db.table("commissions").update({"status": "paid", "paid_at": now}).eq("id", payment["commission_id"]).execute()
     else:
         _record_rental(db, payment, now)
+        if payment["purpose"] == "rent_first_month" and payment.get("user_id"):
+            _open_tenancy(db, payment, result, now)
 
 @router.post("/payhero/callback")
 async def payhero_callback(request: Request):
