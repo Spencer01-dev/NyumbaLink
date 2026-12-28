@@ -2,6 +2,7 @@
 import { useEffect,useState } from "react";
 import { supabase } from "@/lib/supabase";
 import PendingListings from "@/components/PendingListings";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function AdminDashboard(){
  const [data,setData]=useState<any>(null); const [notice,setNotice]=useState("");
@@ -36,8 +37,9 @@ export default function AdminDashboard(){
   {notice&&<p role="status" className="muted">{notice}</p>}
   {!signedIn&&<form onSubmit={signIn} className="card" style={{padding:24,display:"grid",gap:15,maxWidth:460,marginTop:20}}>
    <div><label htmlFor="email">Email</label><input id="email" type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></div>
-   <div><label htmlFor="password">Password</label><input id="password" type="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></div>
+   <div><label htmlFor="password">Password</label><PasswordInput id="password" required autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></div>
    <button className="btn" disabled={busy}>{busy?"Please wait…":"Sign in"}</button>
+      <a href="/reset-password" className="muted small">Forgot password?</a>
   </form>}
   {signedIn&&<button className="btn secondary" onClick={signOut}>Sign out</button>}
   {data&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:15,marginTop:20}}>

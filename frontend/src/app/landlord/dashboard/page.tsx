@@ -159,7 +159,7 @@ export default function LandlordDashboard() {
         <div className="card scroll"><table>
           <thead><tr><th>Tenant</th><th>Month</th><th>Advertisement</th><th>Management</th><th>Total</th><th>Status</th></tr></thead>
           <tbody>{data.billing.items.map((i: any) => <tr key={(i.tenant_id || i.client_id) + i.period}>
-            <td>{i.name}</td><td>{i.period}</td><td>{ksh(i.advertisement)}</td><td>{ksh(100)}</td><td><b>{ksh(i.amount)}</b></td><td>{i.due ? "Due now" : "Due at month end"}</td>
+            <td>{i.name}</td><td>{i.period}</td><td>{ksh(i.advertisement)}</td><td>{ksh(i.amount - i.advertisement)}</td><td><b>{ksh(i.amount)}</b></td><td>{i.due ? "Due now" : "Due at month end"}</td>
           </tr>)}
             {!data.billing.items.length && <tr><td colSpan={6} className="muted">No unpaid fees.</td></tr>}
           </tbody>

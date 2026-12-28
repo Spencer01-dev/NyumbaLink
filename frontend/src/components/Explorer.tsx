@@ -103,6 +103,7 @@ export default function Explorer({ properties, categories, initial }: {
       <input aria-label="Search by town, estate or title" placeholder="Enter town, estate or title…" value={text} onChange={e => setText(e.target.value)} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", margin: "18px 0 10px" }}>
         <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>{shown.length} Listing{shown.length === 1 ? "" : "s"}</h1>
+        <Link className="btn secondary mini" href="/compare">♥ Compare saved</Link>
         <button type="button" className="btn secondary mini" onClick={locate} disabled={locating}>
           {locating ? "Finding you…" : user ? "Refresh my location" : "Use my location"}
         </button>

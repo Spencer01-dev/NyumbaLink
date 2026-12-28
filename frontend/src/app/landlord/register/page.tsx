@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { signInWith } from "@/lib/signin";
+import PasswordInput from "@/components/PasswordInput";
+import Link from "next/link";
 
 export default function LandlordAccount() {
  const router=useRouter();
@@ -51,8 +53,9 @@ export default function LandlordAccount() {
    </>}
    <div><label htmlFor="email">{mode==="signin"?"Email or phone number":"Email"}</label><input id="email" required type={mode==="signin"?"text":"email"} autoComplete={mode==="signin"?"username":"email"} value={email} onChange={e=>setEmail(e.target.value)}/></div>
    {mode==="signup"&&<div><label htmlFor="phone">Phone number</label><input id="phone" required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+254..."/></div>}
-   <div><label htmlFor="password">Password</label><input id="password" required minLength={mode==="signup"?8:undefined} type="password" autoComplete={mode==="signin"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)}/></div>
+   <div><label htmlFor="password">Password</label><PasswordInput id="password" required minLength={mode==="signup"?8:undefined} autoComplete={mode==="signin"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)}/></div>
    <button className="btn" disabled={busy}>{busy?"Please wait…":mode==="signin"?"Sign in":"Create account"}</button>
+   {mode==="signin"&&<Link href="/reset-password" className="muted small">Forgot password?</Link>}
    {status&&<p role="status" className="muted">{status}</p>}
   </form>
  </main>;

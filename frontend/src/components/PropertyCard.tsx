@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Bath, BedDouble, Clock, Navigation } from "lucide-react";
+import SaveHeart from "@/components/SaveHeart";
 
 export function ago(date?: string | null) {
   if (!date) return "";
@@ -32,8 +33,9 @@ export default function PropertyCard({ property: p, selected = false, onPick, di
     </div>
   </>;
 
-  if (!onPick) return <Link href={`/properties/${p.id}`} className="card listing">{body}</Link>;
-  return <article
+  const wrap = { position: "relative", display: "grid" } as const;
+  if (!onPick) return <div style={wrap}><Link href={`/properties/${p.id}`} className="card listing">{body}</Link><SaveHeart id={p.id} /></div>;
+  return <div style={wrap}><article
     className={`card listing${selected ? " sel" : ""}`}
     role="button" tabIndex={0} aria-pressed={selected}
     onClick={onPick}
@@ -43,5 +45,5 @@ export default function PropertyCard({ property: p, selected = false, onPick, di
     <div style={{ padding: "0 16px 16px" }}>
       <Link className="btn secondary" href={`/properties/${p.id}`} onClick={e => e.stopPropagation()}>View details</Link>
     </div>
-  </article>;
+  </article><SaveHeart id={p.id} /></div>;
 }

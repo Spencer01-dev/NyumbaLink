@@ -9,7 +9,7 @@ export type TenantPayment = { id: string; amount: number; method: string; period
 export type Tenant = {
   id: string; name: string; phone: string; email?: string | null; property_id?: string | null; property_title?: string | null;
   monthly_rent: number; rent_due_day: number; move_in_date?: string | null; status: string;
-  fee_paid: boolean; house_number?: string | null; join_code: string; has_account: boolean; period: string; paid_this_period: number; period_status: string; history: TenantPayment[]; claims: { id: string; amount: number; method: string; period: string; reference?: string }[];
+  fee_paid: boolean; house_number?: string | null; has_account: boolean; period: string; paid_this_period: number; period_status: string; history: TenantPayment[]; claims: { id: string; amount: number; method: string; period: string; reference?: string }[];
 };
 type Property = { id: string; title: string };
 
@@ -164,9 +164,7 @@ export default function TenantsPanel({ tenants, properties, reload, notify }: {
         <button className="btn" onClick={() => decide(c.id, "confirmed")}>Confirm</button> <button className="btn secondary" onClick={() => decide(c.id, "rejected")}>Reject</button>
       </div>)}
 
-      {selected.has_account
-        ? <p className="muted small">This tenant has their own account.</p>
-        : <p className="small">Tenant sign-up code: <b>{selected.join_code}</b>. Give it only to {selected.name}, who enters it on the Tenants page.</p>}
+      {selected.has_account && <p className="muted small">This tenant has their own account.</p>}
 
       {selected.status === "active" && <>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>

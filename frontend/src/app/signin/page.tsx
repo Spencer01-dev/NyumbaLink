@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { signInWith } from "@/lib/signin";
+import PasswordInput from "@/components/PasswordInput";
 
 const DASHBOARDS = {
   landlord: { label: "Landlord dashboard", href: "/landlord/dashboard" },
@@ -56,8 +57,9 @@ export default function SignIn() {
       <button type="button" className="btn secondary" onClick={signOut}>Sign out</button>
     </div> : <form className="card" style={{ padding: 24, display: "grid", gap: 14 }} onSubmit={signIn}>
       <div><label htmlFor="email">Email or phone number</label><input id="email" type="text" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></div>
-      <div><label htmlFor="password">Password</label><input id="password" type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></div>
+      <div><label htmlFor="password">Password</label><PasswordInput id="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></div>
       <button className="btn" disabled={busy}>{busy ? "Please wait…" : "Sign in"}</button>
+      <Link href="/reset-password" className="muted small">Forgot password?</Link>
     </form>}
   </main>;
 }

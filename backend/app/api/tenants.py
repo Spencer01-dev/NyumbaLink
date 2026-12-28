@@ -67,7 +67,7 @@ def months(first: str, last: str):
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
 
 def billing_for(db, user) -> dict:
-    """KSh 100 per tenant per month, due at month end. A tenant who came through NyumbaLink pays 600 for the first month (500 advertisement + 100 management).
+    """KSh 100 per tenant per month, due at month end. A tenant who came through NyumbaLink costs 500 for the first month only (advertisement), then 100 a month.
     Tenants are both the added tenant records and enquiry clients given a house number or marked paid."""
     from app.api.clients import phone_key  # imported here because clients imports this module
     now = datetime.now(NAIROBI)
@@ -97,7 +97,7 @@ def billing_for(db, user) -> dict:
         for period, (name, ids) in sorted(billed.items()):
             if (key, period) in done: continue
             ours = key in names
-            items.append({**ids, "name": name, "period": period, "amount": 600 if ours and period == first else 100,
+            items.append({**ids, "name": name, "period": period, "amount": 500 if ours and period == first else 100,
                           "advertisement": 500 if ours and period == first else 0, "due": period < this or month_end})
     last_day = ((now.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)).date().isoformat()
     return {"items": items, "due_now": sum(i["amount"] for i in items if i["due"]),
@@ -129,7 +129,7 @@ def list_tenants(user=Depends(current_user)):
             "property_title": titles.get(t.get("property_id")), "monthly_rent": float(t["monthly_rent"]),
             "rent_due_day": t["rent_due_day"], "move_in_date": t.get("move_in_date"), "status": t["status"],
             "claims": [c for c in claims if c["tenant_id"] == t["id"]],
-            "house_number": t.get("house_number"), "join_code": t["join_code"], "has_account": bool(t.get("user_id")), "period": period, "paid_this_period": paid,
+            "house_number": t.get("house_number"), "has_account": bool(t.get("user_id")), "period": period, "paid_this_period": paid,
             "period_status": period_status(t, paid, now), "history": mine[:24],
         })
     return result

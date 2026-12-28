@@ -6,6 +6,7 @@ import { authed, ksh, day } from "@/lib/authed";
 import PayToOpen from "@/components/PayToOpen";
 import { RentAlert, RentHistory } from "@/components/RentAlerts";
 import TenantBills from "@/components/TenantBills";
+import PasswordInput from "@/components/PasswordInput";
 
 const STATUS: Record<string, string> = { paid: "Paid", partial: "Partly paid", due: "Due", overdue: "Overdue", left: "Moved out", awaiting_fee: "Waiting for landlord to activate" };
 
@@ -54,7 +55,9 @@ export default function TenantPage() {
   async function signOut() { await supabase?.auth.signOut(); setSignedIn(false); setData(null); setNote(""); }
 
   const field = (k: keyof typeof f, label: string, type = "text") =>
-    <div><label htmlFor={k}>{label}</label><input id={k} type={type} required value={f[k]} onChange={set(k)} /></div>;
+    <div><label htmlFor={k}>{label}</label>{type === "password"
+      ? <PasswordInput id={k} required value={f[k]} onChange={set(k)} />
+      : <input id={k} type={type} required value={f[k]} onChange={set(k)} />}</div>;
   const box = { padding: 20, display: "grid", gap: 12, marginTop: 16 } as const;
 
   return <main className="container" style={{ padding: "40px 0", maxWidth: 720 }}>
@@ -65,6 +68,7 @@ export default function TenantPage() {
       {signUp && <>{field("name", "Full name")}{field("phone", "Phone number", "tel")}</>}
       {field("email", signUp ? "Email" : "Email or phone number", signUp ? "email" : "text")}{field("password", "Password", "password")}
       <button className="btn">{signUp ? "Create account" : "Sign in"}</button>
+      {!signUp && <a href="/reset-password" className="muted small">Forgot password?</a>}
       <button type="button" className="btn secondary" onClick={() => setSignUp(!signUp)}>{signUp ? "I already have an account" : "Create a tenant account"}</button>
     </form>}
 
