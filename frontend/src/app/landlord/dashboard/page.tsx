@@ -136,6 +136,14 @@ export default function LandlordDashboard() {
         </table></div>
       </section>}
 
+      {show("commissions") && <div className="warn" role="note" style={{ marginTop: 16 }}>
+        <p style={{ margin: "0 0 10px" }}><b>Contact the admin directly with your Paybill, Till or bank account that will receive payments. REMEMBER TO PUT THE RECEIVING NAME AND DOUBLE CHECK YOUR ACCOUNT DETAILS.</b></p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <a className="btn" target="_blank" rel="noreferrer" href="https://wa.me/254706656544?text=My%20payment%20details%3A%0APaybill%2FTill%2Fbank%20account%3A%0AReceiving%20name%3A">WhatsApp the admin</a>
+          <a className="btn secondary" href="tel:0706656544">Call 0706656544</a>
+        </div>
+      </div>}
+
       {show("commissions") && <section>
         <div className="card" style={{ padding: 18, marginTop: 16 }}>
           <span className="muted">Total commissions to pay</span>
