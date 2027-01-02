@@ -67,7 +67,7 @@ def months(first: str, last: str):
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
 
 def billing_for(db, user) -> dict:
-    """KSh 100 per tenant per month, due at month end. A tenant who came through NyumbaLink costs 500 for the first month only (advertisement), then 100 a month.
+    """KSh 50 per tenant per month, due at month end. A tenant who came through NyumbaLink costs 200 for the first month only (advertisement), then 50 a month.
     Tenants are both the added tenant records and enquiry clients given a house number or marked paid."""
     from app.api.clients import phone_key  # imported here because clients imports this module
     now = datetime.now(NAIROBI)
@@ -97,8 +97,8 @@ def billing_for(db, user) -> dict:
         for period, (name, ids) in sorted(billed.items()):
             if (key, period) in done: continue
             ours = key in names
-            items.append({**ids, "name": name, "period": period, "amount": 500 if ours and period == first else 100,
-                          "advertisement": 500 if ours and period == first else 0, "due": period < this or month_end})
+            items.append({**ids, "name": name, "period": period, "amount": 200 if ours and period == first else 50,
+                          "advertisement": 200 if ours and period == first else 0, "due": period < this or month_end})
     last_day = ((now.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)).date().isoformat()
     return {"items": items, "due_now": sum(i["amount"] for i in items if i["due"]),
             "upcoming": sum(i["amount"] for i in items if not i["due"]), "month_end": last_day}
